@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/ui/PageHeader"
 import { NumericInput } from "@/components/ui/NumericInput"
 import { S } from "@/lib/form-styles"
 import { Plus, X } from "lucide-react"
+import { useWebLanguage } from "@/lib/i18n"
 
 type ChainTypeItem = { id: string; code: string; name: string; chainsPerKg: number; active: boolean }
 type Supplier = { id: string; name: string }
@@ -16,6 +17,7 @@ type Purchase = { id: string; supplierName: string; chainType: string; kilograms
 
 export default function PurchasesPage() {
   const { data: session } = useSession()
+  const { t } = useWebLanguage()
   const [chainTypes, setChainTypes] = useState<ChainTypeItem[]>([])
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [purchases, setPurchases] = useState<Purchase[]>([])
@@ -78,63 +80,63 @@ export default function PurchasesPage() {
     }
   }
 
-  if (loading) return <div className="p-6 text-sm text-[hsl(var(--foreground-muted))] animate-pulse">Loading…</div>
+  if (loading) return <div className="p-6 text-sm text-[hsl(var(--foreground-muted))] animate-pulse">{t("loading")}</div>
 
   return (
     <div>
-      <PageHeader title="Purchases" subtitle="Raw material from suppliers"
+      <PageHeader title={t("purchasesTitle")} subtitle={t("purchasesSub")}
         action={<Button variant="gold" size="sm" onClick={() => { setError(""); setShowForm(!showForm) }}>
-          {showForm ? <><X className="h-4 w-4"/>Cancel</> : <><Plus className="h-4 w-4"/>Add</>}
+          {showForm ? <><X className="h-4 w-4"/>{t("cancel")}</> : <><Plus className="h-4 w-4"/>{t("add")}</>}
         </Button>} />
 
       {showForm && (
-        <Card title="New Purchase" className="mb-4">
+        <Card title={t("newPurchase")} className="mb-4">
           <form onSubmit={submit} className="space-y-4">
             {error && <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{error}</div>}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium">Supplier<span className="text-destructive ml-0.5">*</span></label>
+                <label className="block text-sm font-medium">{t("supplierLabel")}<span className="text-destructive ml-0.5">*</span></label>
                 <select required value={f.supplierId} onChange={e => setF(p => ({ ...p, supplierId: e.target.value }))} className={S.select}>
-                  <option value="">Select supplier</option>
+                  <option value="">{t("selectSupplier")}</option>
                   {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium">Chain Type</label>
+                <label className="block text-sm font-medium">{t("chainTypeLabel")}</label>
                 <select value={f.chainType} onChange={e => setF(p => ({ ...p, chainType: e.target.value }))} className={S.select}>
                   {activeTypes.map(ct => (
-                    <option key={ct.id} value={ct.code}>{ct.name} ({ct.chainsPerKg}/kg)</option>
+                    <option key={ct.id} value={ct.code}>{ct.name} ({ct.chainsPerKg}/{t("kg")})</option>
                   ))}
                 </select>
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium">Kilograms<span className="text-destructive ml-0.5">*</span></label>
+                <label className="block text-sm font-medium">{t("kilogramsLabel")}<span className="text-destructive ml-0.5">*</span></label>
                 <NumericInput step="0.001" required min={0.001} value={f.kilograms} onChange={v => setF(p => ({ ...p, kilograms: v }))} placeholder="e.g. 2.500" />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-xs sm:text-sm font-medium text-[hsl(var(--foreground-muted))]">Chains (auto · {chainsPerKg}/kg)</label>
+                <label className="block text-xs sm:text-sm font-medium text-[hsl(var(--foreground-muted))]">{t("chains")} ({chainsPerKg}/{t("kg")})</label>
                 <div className="px-3.5 py-2.5 rounded-lg border border-border/50 bg-muted/40 text-sm">
-                  {autoPackets > 0 ? <><span className="font-semibold text-foreground">{autoPackets.toLocaleString()}</span><span className="text-[hsl(var(--foreground-muted))] ml-1 text-xs">= {f.kilograms}kg × {chainsPerKg}</span></> : <span className="text-[hsl(var(--foreground-muted))]">—</span>}
+                  {autoPackets > 0 ? <><span className="font-semibold text-foreground">{autoPackets.toLocaleString()}</span><span className="text-[hsl(var(--foreground-muted))] ml-1 text-xs">= {f.kilograms}{t("kg")} × {chainsPerKg}</span></> : <span className="text-[hsl(var(--foreground-muted))]">—</span>}
                 </div>
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium">Price/kg (₹)<span className="text-destructive ml-0.5">*</span></label>
+                <label className="block text-sm font-medium">{t("pricePerKgLabel")}<span className="text-destructive ml-0.5">*</span></label>
                 <NumericInput step="0.01" required min={0} value={f.pricePerKg} onChange={v => setF(p => ({ ...p, pricePerKg: v }))} placeholder="e.g. 5500" />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium">Date<span className="text-destructive ml-0.5">*</span></label>
+                <label className="block text-sm font-medium">{t("dateLabel")}<span className="text-destructive ml-0.5">*</span></label>
                 <input type="date" required value={f.purchaseDate} onChange={e => setF(p => ({ ...p, purchaseDate: e.target.value }))} className={S.date} />
               </div>
             </div>
-            {totalPrev && <div className={S.infoBanner}><span className="font-semibold">Total: ₹{totalPrev}</span><span className="opacity-70 ml-2 text-xs">({f.kilograms}kg × ₹{f.pricePerKg})</span></div>}
-            <Button type="submit" variant="gold" size="sm" disabled={submitting}>{submitting ? "Saving…" : "Save Purchase"}</Button>
+            {totalPrev && <div className={S.infoBanner}><span className="font-semibold">{t("totalLabel")}: ₹{totalPrev}</span><span className="opacity-70 ml-2 text-xs">({f.kilograms}{t("kg")} × ₹{f.pricePerKg})</span></div>}
+            <Button type="submit" variant="gold" size="sm" disabled={submitting}>{submitting ? t("saving") : t("save")}</Button>
           </form>
         </Card>
       )}
 
-      <Card title="Purchase History" subtitle={`${purchases.length} records`}>
+      <Card title={t("purchaseHistory")} subtitle={`${purchases.length} ${t("recordsSuffix")}`}>
         <DataTable
-          columns={["Date", "Supplier", "Type", "Kg", "Chains", "Total"]}
+          columns={[t("colDate"), t("supplierLabel"), t("colType"), t("kg"), t("chains"), t("totalLabel")]}
           rows={purchases.map(p => [p.purchaseDate, p.supplierName, typeNameMap.get(p.chainType) || p.chainType, Number(p.kilograms).toFixed(3), p.packetCount.toLocaleString(), `₹${Number(p.totalCost).toLocaleString()}`])}
         />
       </Card>

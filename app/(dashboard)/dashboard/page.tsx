@@ -8,6 +8,7 @@ import {
   ResponsiveContainer, PieChart, Pie, Cell, Legend,
 } from "recharts"
 import { ShoppingBag, TrendingUp, Users, Store, Package, AlertCircle } from "lucide-react"
+import { useWebLanguage } from "@/lib/i18n"
 
 type DashboardStats = {
   businessName: string
@@ -44,6 +45,7 @@ function BarTooltip({ active, payload, label }: any) {
 
 export default function DashboardPage() {
   const { data: session } = useSession()
+  const { t } = useWebLanguage()
   const [stats, setStats] = useState<DashboardStats | null>(null)
   const [loading, setLoading] = useState(true)
 
@@ -70,7 +72,7 @@ export default function DashboardPage() {
   if (!stats) return (
     <div className="flex items-center gap-3 text-[hsl(var(--foreground-muted))] p-6">
       <AlertCircle className="h-5 w-5 shrink-0" />
-      <span className="text-sm">Failed to load dashboard data.</span>
+      <span className="text-sm">{t("failedDashboard")}</span>
     </div>
   )
 
@@ -88,14 +90,14 @@ export default function DashboardPage() {
         <div className="flex items-start gap-3 bg-[hsl(43,95%,96%)] border border-[hsl(43,80%,80%)] rounded-xl px-4 py-3">
           <AlertCircle className="h-4 w-4 text-[#C9922A] shrink-0 mt-0.5" />
           <div>
-            <p className="text-sm font-semibold text-[hsl(43,50%,25%)]">Business Setup Pending</p>
+            <p className="text-sm font-semibold text-[hsl(43,50%,25%)]">{t("setupPendingBannerTitle")}</p>
             <p className="text-xs text-[hsl(43,40%,40%)] mt-0.5">
               <a
                 href="/setup"
                 onClick={e => { e.preventDefault(); localStorage.setItem("fromRegistration","false"); localStorage.setItem("previousPage","/dashboard"); window.location.href="/setup" }}
                 className="font-semibold underline underline-offset-2"
               >
-                Complete Setup →
+                {t("setupPendingBannerCta")}
               </a>
             </p>
           </div>
@@ -105,19 +107,19 @@ export default function DashboardPage() {
       {/* Page title */}
       <div>
         <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight truncate">{stats.businessName}</h1>
-        <p className="text-xs sm:text-sm text-[hsl(var(--foreground-muted))] mt-0.5">Business overview</p>
+        <p className="text-xs sm:text-sm text-[hsl(var(--foreground-muted))] mt-0.5">{t("businessOverview")}</p>
       </div>
 
       {/* KPI grid — 2 cols always, 4 cols lg */}
       <div className="grid gap-2.5 sm:gap-3 grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Purchases" value={formatCompactCurrency(stats.totalPurchases)}
-          sub="Raw material" icon={<ShoppingBag className="h-3.5 w-3.5 text-orange-500" />} accent="bg-orange-50" />
-        <StatCard label="Sales" value={formatCompactCurrency(stats.totalSales)}
-          sub="Revenue" icon={<TrendingUp className="h-3.5 w-3.5 text-emerald-500" />} accent="bg-emerald-50" />
-        <StatCard label="Labourers" value={stats.totalLabourers}
-          sub="Workforce" icon={<Users className="h-3.5 w-3.5 text-blue-500" />} accent="bg-blue-50" />
-        <StatCard label="Shops" value={stats.totalShops}
-          sub={`${stats.totalSuppliers} suppliers`} icon={<Store className="h-3.5 w-3.5 text-violet-500" />} accent="bg-violet-50" />
+        <StatCard label={t("navPurchases")} value={formatCompactCurrency(stats.totalPurchases)}
+          sub={t("rawMaterial")} icon={<ShoppingBag className="h-3.5 w-3.5 text-orange-500" />} accent="bg-orange-50" />
+        <StatCard label={t("navSales")} value={formatCompactCurrency(stats.totalSales)}
+          sub={t("revenue")} icon={<TrendingUp className="h-3.5 w-3.5 text-emerald-500" />} accent="bg-emerald-50" />
+        <StatCard label={t("navLabourers")} value={stats.totalLabourers}
+          sub={t("workforce")} icon={<Users className="h-3.5 w-3.5 text-blue-500" />} accent="bg-blue-50" />
+        <StatCard label={t("navShops")} value={stats.totalShops}
+          sub={`${stats.totalSuppliers} ${t("suppliersCountSuffix")}`} icon={<Store className="h-3.5 w-3.5 text-violet-500" />} accent="bg-violet-50" />
       </div>
 
       {/* Dynamic stock cards */}
@@ -134,7 +136,7 @@ export default function DashboardPage() {
                 </div>
               </div>
               <p className="text-2xl sm:text-3xl font-bold">{item.quantity.toLocaleString()}</p>
-              <p className="text-[10px] text-[hsl(var(--foreground-muted))] mt-0.5">finished · {item.chainsPerKg}/kg</p>
+              <p className="text-[10px] text-[hsl(var(--foreground-muted))] mt-0.5">{t("finishedLabel")} · {item.chainsPerKg}/{t("kg")}</p>
               <div className="mt-2 h-1 w-full bg-muted rounded-full overflow-hidden">
                 <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: color }} />
               </div>
@@ -148,8 +150,8 @@ export default function DashboardPage() {
 
         <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
           <div className="px-4 py-3 border-b border-border/50">
-            <p className="text-sm font-semibold">Monthly Sales</p>
-            <p className="text-[10px] text-[hsl(var(--foreground-muted))]">Last 6 months (₹)</p>
+            <p className="text-sm font-semibold">{t("monthlySales")}</p>
+            <p className="text-[10px] text-[hsl(var(--foreground-muted))]">{t("last6Months")}</p>
           </div>
           <div className="p-3 sm:p-4 h-48 sm:h-60">
             <ResponsiveContainer width="100%" height="100%">
@@ -167,8 +169,8 @@ export default function DashboardPage() {
 
         <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
           <div className="px-4 py-3 border-b border-border/50">
-            <p className="text-sm font-semibold">Chain Distribution</p>
-            <p className="text-[10px] text-[hsl(var(--foreground-muted))]">Finished stock by type</p>
+            <p className="text-sm font-semibold">{t("chainDistribution")}</p>
+            <p className="text-[10px] text-[hsl(var(--foreground-muted))]">{t("finishedStockByType")}</p>
           </div>
           <div className="p-3 sm:p-4 h-48 sm:h-60">
             <ResponsiveContainer width="100%" height="100%">

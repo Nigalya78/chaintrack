@@ -7,8 +7,10 @@ import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
 import { PasswordInput } from "@/components/ui/PasswordInput"
 import { loginSchema, type LoginInput } from "@/lib/validations"
+import { useWebLanguage, WebLanguageToggle } from "@/lib/i18n"
 
 export default function LoginPage() {
+  const { t } = useWebLanguage()
   const [formData, setFormData] = useState<LoginInput>({ email: "", password: "" })
   const [errors, setErrors] = useState<Partial<Record<keyof LoginInput, string>>>({})
   const [globalError, setGlobalError] = useState("")
@@ -45,7 +47,7 @@ export default function LoginPage() {
         redirect: false,
       })
       if (result?.error || !result?.ok) {
-        setGlobalError("Invalid email or password.")
+        setGlobalError(t("invalidCreds"))
         setIsLoading(false)
         return
       }
@@ -53,7 +55,7 @@ export default function LoginPage() {
       window.location.href = "/dashboard"
     } catch (err) {
       console.error("Login error:", err)
-      setGlobalError("Invalid email or password.")
+      setGlobalError(t("invalidCreds"))
       setIsLoading(false)
     }
   }
@@ -61,6 +63,10 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-[hsl(var(--background))] px-4 py-8">
       <div className="w-full max-w-sm space-y-6">
+
+        <div className="flex justify-end">
+          <WebLanguageToggle compact />
+        </div>
 
         {/* Brand heading */}
         <div className="text-center">
@@ -72,7 +78,7 @@ export default function LoginPage() {
         {/* Card */}
         <div className="bg-white rounded-2xl border border-border shadow-[var(--shadow-lg)] overflow-hidden">
           <div className="px-5 pt-4 pb-3.5 bg-[hsl(214,32%,17%)]">
-            <h2 className="text-[15px] font-semibold text-white">Sign in to your account</h2>
+            <h2 className="text-[15px] font-semibold text-white">{t("signInHeading")}</h2>
           </div>
 
           <div className="px-5 py-5">
@@ -84,7 +90,7 @@ export default function LoginPage() {
               )}
 
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium" htmlFor="email">Email</label>
+                <label className="block text-sm font-medium" htmlFor="email">{t("emailLabel")}</label>
                 <Input id="email" type="email" name="email" value={formData.email}
                   onChange={handleChange} disabled={isLoading} placeholder="you@example.com" autoComplete="email" />
                 {errors.email && <p className="text-xs text-destructive">{errors.email}</p>}
@@ -92,9 +98,9 @@ export default function LoginPage() {
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="block text-sm font-medium" htmlFor="password">Password</label>
+                  <label className="block text-sm font-medium" htmlFor="password">{t("passwordLabel")}</label>
                   <Link href="/forgot-password" className="text-xs text-[#C9922A] hover:underline underline-offset-2">
-                    Forgot password?
+                    {t("forgotPassword")}
                   </Link>
                 </div>
                 <PasswordInput id="password" name="password" value={formData.password}
@@ -103,16 +109,16 @@ export default function LoginPage() {
               </div>
 
               <Button type="submit" variant="gold" className="w-full" disabled={isLoading}>
-                {isLoading ? "Signing in…" : "Sign In"}
+                {isLoading ? t("signingIn") : t("signInBtn")}
               </Button>
             </form>
           </div>
         </div>
 
         <p className="text-center text-sm text-[hsl(214,18%,46%)]">
-          Don&apos;t have an account?{" "}
+          {t("noAccount")}{" "}
           <Link href="/register" className="font-semibold text-[hsl(214,32%,17%)] hover:underline underline-offset-2">
-            Create one
+            {t("createOne")}
           </Link>
         </p>
       </div>

@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/ui/PageHeader"
 import { NumericInput } from "@/components/ui/NumericInput"
 import { S } from "@/lib/form-styles"
 import { Pencil, Trash2, Plus, X } from "lucide-react"
+import { useWebLanguage } from "@/lib/i18n"
 
 type ChainTypeItem = {
   id: string
@@ -22,6 +23,7 @@ type ChainTypeItem = {
 
 export default function ChainTypesPage() {
   const { data: session } = useSession()
+  const { t } = useWebLanguage()
   const [rows, setRows] = useState<ChainTypeItem[]>([])
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
@@ -105,59 +107,59 @@ export default function ChainTypesPage() {
     setDeleting(false)
   }
 
-  if (loading) return <div className="p-6 text-sm text-[hsl(var(--foreground-muted))] animate-pulse">Loading…</div>
+  if (loading) return <div className="p-6 text-sm text-[hsl(var(--foreground-muted))] animate-pulse">{t("loading")}</div>
 
   return (
     <div>
       <PageHeader
-        title="Chain Types"
-        subtitle="Configure chain varieties and chains per kg"
+        title={t("chainTypesTitle")}
+        subtitle={t("chainTypesSub")}
         action={
           <Button variant="gold" size="sm" onClick={() => { setError(""); setShowForm(!showForm) }}>
-            {showForm ? <><X className="h-4 w-4" />Cancel</> : <><Plus className="h-4 w-4" />Add</>}
+            {showForm ? <><X className="h-4 w-4" />{t("cancel")}</> : <><Plus className="h-4 w-4" />{t("add")}</>}
           </Button>
         }
       />
 
       {showForm && (
-        <Card title="New Chain Type" className="mb-4">
+        <Card title={t("newChainType")} className="mb-4">
           <form onSubmit={create} className="space-y-4">
             {error && <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{error}</div>}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium">Name<span className="text-destructive ml-0.5">*</span></label>
-                <Input required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. OT, Medium" />
+                <label className="block text-sm font-medium">{t("typeNameLabel")}<span className="text-destructive ml-0.5">*</span></label>
+                <Input required value={name} onChange={(e) => setName(e.target.value)} placeholder={t("typeNamePlaceholder")} />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium">Chains per Kg<span className="text-destructive ml-0.5">*</span></label>
-                <NumericInput allowDecimal={false} required min={1} value={chainsPerKg} onChange={setChainsPerKg} placeholder="e.g. 50" />
+                <label className="block text-sm font-medium">{t("chainsPerKgLabel")}<span className="text-destructive ml-0.5">*</span></label>
+                <NumericInput allowDecimal={false} required min={1} value={chainsPerKg} onChange={setChainsPerKg} placeholder="e.g. 24" />
               </div>
             </div>
-            <Button type="submit" variant="gold" size="sm">Save Chain Type</Button>
+            <Button type="submit" variant="gold" size="sm">{t("saveChainType")}</Button>
           </form>
         </Card>
       )}
 
-      <Card title="Configured Chain Types" subtitle={`${rows.length} type${rows.length !== 1 ? "s" : ""}`}>
+      <Card title={t("configuredChainTypes")} subtitle={`${rows.length} ${t("recordsSuffix")}`}>
         <DataTable
-          columns={["Name", "Code", "Chains / Kg", "Status", ""]}
+          columns={[t("nameLabel"), "Code", t("chainsPerKgLabel"), t("statusLabel"), ""]}
           rows={rows.map((r) => [
             r.name,
             r.code,
-            `${r.chainsPerKg} / kg`,
+            `${r.chainsPerKg} / ${t("kg")}`,
             <span
               key={r.id}
               className={`inline-flex text-[10px] font-medium px-1.5 py-0.5 rounded-full ${
                 r.active ? "bg-emerald-50 text-emerald-700" : "bg-muted text-[hsl(var(--foreground-muted))]"
               }`}
             >
-              {r.active ? "Active" : "Inactive"}
+              {r.active ? t("active") : t("inactive")}
             </span>,
             <div key={r.id + "a"} className="flex items-center gap-1">
-              <button onClick={() => openEdit(r)} className={S.iconBtn} title="Edit">
+              <button onClick={() => openEdit(r)} className={S.iconBtn} title={t("edit")}>
                 <Pencil className="h-3.5 w-3.5" />
               </button>
-              <button onClick={() => { setError(""); setDel(r) }} className={S.iconBtnDanger} title="Delete">
+              <button onClick={() => { setError(""); setDel(r) }} className={S.iconBtnDanger} title={t("delete")}>
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
             </div>,
@@ -165,38 +167,38 @@ export default function ChainTypesPage() {
         />
       </Card>
 
-      <Dialog open={edit !== null} onClose={() => setEdit(null)} title={`Edit ${edit?.name || "Chain Type"}`}>
+      <Dialog open={edit !== null} onClose={() => setEdit(null)} title={`${t("edit")} — ${edit?.name || ""}`}>
         <form onSubmit={update} className="space-y-3">
           {error && <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{error}</div>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium">Name<span className="text-destructive ml-0.5">*</span></label>
-              <Input required value={eName} onChange={(e) => setEName(e.target.value)} placeholder="e.g. OT, Medium" />
+              <label className="block text-sm font-medium">{t("typeNameLabel")}<span className="text-destructive ml-0.5">*</span></label>
+              <Input required value={eName} onChange={(e) => setEName(e.target.value)} placeholder={t("typeNamePlaceholder")} />
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium">Chains per Kg<span className="text-destructive ml-0.5">*</span></label>
+              <label className="block text-sm font-medium">{t("chainsPerKgLabel")}<span className="text-destructive ml-0.5">*</span></label>
               <NumericInput allowDecimal={false} required min={1} value={ePerKg} onChange={setEPerKg} />
             </div>
           </div>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={eActive} onChange={(e) => setEActive(e.target.checked)} />
-            Active in transaction &amp; rate forms
+            {t("activeInForms")}
           </label>
           <div className="flex justify-end gap-2 pt-1">
-            <Button type="button" variant="outline" size="sm" onClick={() => setEdit(null)}>Cancel</Button>
-            <Button type="submit" variant="gold" size="sm" disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => setEdit(null)}>{t("cancel")}</Button>
+            <Button type="submit" variant="gold" size="sm" disabled={saving}>{saving ? t("saving") : t("saveChanges")}</Button>
           </div>
         </form>
       </Dialog>
 
-      <Dialog open={del !== null} onClose={() => setDel(null)} title="Delete Chain Type" description="Unused chain types can be deleted.">
+      <Dialog open={del !== null} onClose={() => setDel(null)} title={t("deleteChainType")} description={t("deleteChainTypeDesc")}>
         {error && <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700 mb-3">{error}</div>}
         <p className="text-sm text-[hsl(var(--foreground-muted))] mb-4">
-          Delete <span className="font-semibold text-foreground">{del?.name}</span>?
+          {t("delete")} <span className="font-semibold text-foreground">{del?.name}</span>? {t("cannotUndo")}
         </p>
         <div className="flex justify-end gap-2">
-          <Button variant="outline" size="sm" onClick={() => setDel(null)}>Cancel</Button>
-          <Button variant="danger" size="sm" onClick={doDelete} disabled={deleting}>{deleting ? "Deleting…" : "Delete"}</Button>
+          <Button variant="outline" size="sm" onClick={() => setDel(null)}>{t("cancel")}</Button>
+          <Button variant="danger" size="sm" onClick={doDelete} disabled={deleting}>{deleting ? t("deleting") : t("delete")}</Button>
         </div>
       </Dialog>
     </div>

@@ -10,33 +10,37 @@ import {
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { signOut } from "next-auth/react";
+import { useWebLanguage, type WebTranslationKey } from "@/lib/i18n";
 
-const NAV_GROUPS = [
+const NAV_GROUPS: {
+  labelKey: WebTranslationKey;
+  items: { nameKey: WebTranslationKey; href: string; icon: typeof LayoutDashboard }[];
+}[] = [
   {
-    label: "Operations",
+    labelKey: "grpOperations",
     items: [
-      { name: "Dashboard",   href: "/dashboard",              icon: LayoutDashboard },
-      { name: "Purchases",   href: "/purchases",              icon: ShoppingCart },
-      { name: "Labour",      href: "/labour-transactions",    icon: Hammer },
-      { name: "Finishing",   href: "/finishing-transactions", icon: Sparkles },
-      { name: "Sales",       href: "/sales",                  icon: DollarSign },
+      { nameKey: "navDashboard",   href: "/dashboard",              icon: LayoutDashboard },
+      { nameKey: "navPurchases",   href: "/purchases",              icon: ShoppingCart },
+      { nameKey: "navLabour",      href: "/labour-transactions",    icon: Hammer },
+      { nameKey: "navFinishing",   href: "/finishing-transactions", icon: Sparkles },
+      { nameKey: "navSales",       href: "/sales",                  icon: DollarSign },
     ],
   },
   {
-    label: "Stock",
+    labelKey: "grpStock",
     items: [
-      { name: "Inventory",   href: "/inventory",   icon: Package },
-      { name: "Adjustments", href: "/adjustments", icon: SlidersHorizontal },
-      { name: "Chain Types", href: "/chain-types", icon: Layers },
+      { nameKey: "navInventory",   href: "/inventory",   icon: Package },
+      { nameKey: "navAdjustments", href: "/adjustments", icon: SlidersHorizontal },
+      { nameKey: "navChainTypes",  href: "/chain-types", icon: Layers },
     ],
   },
   {
-    label: "Directory",
+    labelKey: "grpDirectory",
     items: [
-      { name: "Labourers",   href: "/labour",     icon: Users },
-      { name: "Vendors",     href: "/vendors",    icon: Truck },
-      { name: "Shops",       href: "/shops",      icon: Store },
-      { name: "Suppliers",   href: "/suppliers",  icon: ShoppingCart },
+      { nameKey: "navLabourers",   href: "/labour",     icon: Users },
+      { nameKey: "navVendors",     href: "/vendors",    icon: Truck },
+      { nameKey: "navShops",       href: "/shops",      icon: Store },
+      { nameKey: "navSuppliers",   href: "/suppliers",  icon: ShoppingCart },
     ],
   },
 ];
@@ -44,6 +48,7 @@ const NAV_GROUPS = [
 export function Sidebar() {
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
+  const { t } = useWebLanguage();
 
   useEffect(() => {
     const handler = () => setIsOpen(p => !p);
@@ -99,7 +104,7 @@ export function Sidebar() {
                 Chain<span className="text-[#C9922A]">Track</span>
               </p>
               <p className="text-[9px] text-[hsl(214,15%,48%)] leading-tight uppercase tracking-wider">
-                Jewellery Management
+                {t("brandSub")}
               </p>
             </div>
           </Link>
@@ -116,12 +121,12 @@ export function Sidebar() {
         {/* ── Nav groups ── */}
         <nav className="flex-1 overflow-y-auto custom-scroll py-3 px-3 space-y-4">
           {NAV_GROUPS.map((group) => (
-            <div key={group.label}>
+            <div key={group.labelKey}>
               <p className="px-3 mb-1 text-[9px] font-bold uppercase tracking-widest text-[hsl(214,15%,42%)]">
-                {group.label}
+                {t(group.labelKey)}
               </p>
               <div className="space-y-0.5">
-                {group.items.map(({ name, href, icon: Icon }) => {
+                {group.items.map(({ nameKey, href, icon: Icon }) => {
                   const active = pathname === href;
                   return (
                     <Link
@@ -136,7 +141,7 @@ export function Sidebar() {
                       )}
                     >
                       <Icon className="h-[18px] w-[18px] lg:h-4 lg:w-4 shrink-0" />
-                      {name}
+                      {t(nameKey)}
                     </Link>
                   );
                 })}
@@ -157,14 +162,14 @@ export function Sidebar() {
             )}
           >
             <User className="h-[18px] w-[18px] lg:h-4 lg:w-4 shrink-0" />
-            Profile
+            {t("navProfile")}
           </Link>
           <button
             onClick={handleSignOut}
             className="flex items-center gap-3 w-full px-3 py-3 lg:py-2 rounded-lg text-[14px] lg:text-[13px] font-medium text-[hsl(214,15%,55%)] hover:text-red-400 hover:bg-red-950/30 transition-all duration-150 active:scale-[0.98]"
           >
             <LogOut className="h-[18px] w-[18px] lg:h-4 lg:w-4 shrink-0" />
-            Sign Out
+            {t("signOut")}
           </button>
         </div>
       </aside>

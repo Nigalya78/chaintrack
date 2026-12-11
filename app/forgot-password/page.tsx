@@ -5,8 +5,10 @@ import Link from "next/link"
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
 import { PasswordInput } from "@/components/ui/PasswordInput"
+import { useWebLanguage, WebLanguageToggle } from "@/lib/i18n"
 
 export default function ForgotPasswordPage() {
+  const { t } = useWebLanguage()
   const [formData, setFormData] = useState({ email: "", newPassword: "", confirmPassword: "" })
   const [isLoading, setIsLoading] = useState(false)
   const [success, setSuccess] = useState(false)
@@ -34,6 +36,10 @@ export default function ForgotPasswordPage() {
     <div className="min-h-screen flex flex-col items-center justify-center bg-[hsl(var(--background))] px-4 py-8">
       <div className="w-full max-w-sm space-y-6">
 
+        <div className="flex justify-end">
+          <WebLanguageToggle compact />
+        </div>
+
         {/* Brand heading */}
         <div className="text-center">
           <h1 className="text-2xl font-bold tracking-tight text-[hsl(214,32%,17%)]">
@@ -43,8 +49,8 @@ export default function ForgotPasswordPage() {
 
         <div className="bg-white rounded-2xl border border-border shadow-[var(--shadow-lg)] overflow-hidden">
           <div className="px-5 pt-4 pb-3.5 bg-[hsl(214,32%,17%)]">
-            <h2 className="text-[15px] font-semibold text-white">Reset Password</h2>
-            <p className="text-[11px] text-[hsl(214,15%,60%)] mt-0.5">Enter your email and set a new password</p>
+            <h2 className="text-[15px] font-semibold text-white">{t("resetPasswordHeading")}</h2>
+            <p className="text-[11px] text-[hsl(214,15%,60%)] mt-0.5">{t("resetPasswordDesc")}</p>
           </div>
 
           <div className="px-5 py-5">
@@ -55,29 +61,29 @@ export default function ForgotPasswordPage() {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
                 </div>
-                <p className="text-sm font-medium">Password updated!</p>
-                <p className="text-xs text-[hsl(214,18%,46%)]">You can now sign in with your new password.</p>
+                <p className="text-sm font-medium">{t("passwordUpdatedTitle")}</p>
+                <p className="text-xs text-[hsl(214,18%,46%)]">{t("passwordUpdatedSub")}</p>
                 <Link href="/login">
-                  <Button variant="gold" className="w-full">Go to Sign In</Button>
+                  <Button variant="gold" className="w-full">{t("goToSignIn")}</Button>
                 </Link>
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-3">
                 {error && <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2.5 text-sm text-red-700">{error}</div>}
                 <div className="space-y-1.5">
-                  <label className="block text-sm font-medium">Email</label>
+                  <label className="block text-sm font-medium">{t("emailLabel")}</label>
                   <Input type="email" required value={formData.email} onChange={e => setFormData(p => ({ ...p, email: e.target.value }))} placeholder="your@email.com" disabled={isLoading} />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="block text-sm font-medium">New Password</label>
+                  <label className="block text-sm font-medium">{t("newPasswordLabel")}</label>
                   <PasswordInput required value={formData.newPassword} onChange={e => setFormData(p => ({ ...p, newPassword: e.target.value }))} placeholder="Min. 8 characters" disabled={isLoading} />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="block text-sm font-medium">Confirm Password</label>
-                  <PasswordInput required value={formData.confirmPassword} onChange={e => setFormData(p => ({ ...p, confirmPassword: e.target.value }))} placeholder="Repeat password" disabled={isLoading} />
+                  <label className="block text-sm font-medium">{t("confirmPasswordLabel")}</label>
+                  <PasswordInput required value={formData.confirmPassword} onChange={e => setFormData(p => ({ ...p, confirmPassword: e.target.value }))} placeholder="••••••••" disabled={isLoading} />
                 </div>
                 <Button type="submit" variant="gold" className="w-full !mt-4" disabled={isLoading}>
-                  {isLoading ? "Updating…" : "Update Password"}
+                  {isLoading ? t("updating") : t("updatePasswordBtn")}
                 </Button>
               </form>
             )}
@@ -85,8 +91,8 @@ export default function ForgotPasswordPage() {
         </div>
 
         <p className="text-center text-sm text-[hsl(214,18%,46%)]">
-          Remember it?{" "}
-          <Link href="/login" className="font-semibold text-[hsl(214,32%,17%)] hover:underline underline-offset-2">Sign in</Link>
+          {t("rememberedIt")}{" "}
+          <Link href="/login" className="font-semibold text-[hsl(214,32%,17%)] hover:underline underline-offset-2">{t("signInBtn")}</Link>
         </p>
       </div>
     </div>

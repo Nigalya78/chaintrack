@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/Input"
 import { NumericInput } from "@/components/ui/NumericInput"
 import { DataTable } from "@/components/ui/DataTable"
 import { Check, ChevronRight, ChevronLeft, Trash2, Plus } from "lucide-react"
+import { useWebLanguage, WebLanguageToggle } from "@/lib/i18n"
 
 type Labourer = { name: string; phone: string; otChains: number; mediumChains: number; rateOt: number; rateMedium: number }
 type Vendor   = { name: string; phone: string; area: string; otChains: number; mediumChains: number; rateOt: number; rateMedium: number }
@@ -24,6 +25,7 @@ const INP = "w-full px-3 py-2.5 rounded-lg border border-border bg-white text-sm
 
 export default function SetupPage() {
   const router = useRouter()
+  const { t } = useWebLanguage()
   const [step, setStep] = useState(1)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
@@ -103,11 +105,15 @@ export default function SetupPage() {
     <div className="min-h-screen bg-[hsl(var(--background))] px-4 py-6 sm:py-10">
       <div className="max-w-xl mx-auto space-y-6">
 
-        {/* Brand heading */}
+        {/* Top language toggle + brand heading */}
+        <div className="flex justify-end">
+          <WebLanguageToggle compact />
+        </div>
         <div className="text-center">
           <h1 className="text-2xl font-bold tracking-tight text-[hsl(214,32%,17%)]">
             Chain<span className="text-[#C9922A]">Track</span>
           </h1>
+          <p className="text-xs text-[hsl(var(--foreground-muted))] mt-1">{t("setupHeading")}</p>
         </div>
 
         {/* Stepper */}

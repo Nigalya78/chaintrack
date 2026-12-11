@@ -5,11 +5,13 @@ import { useSession } from "next-auth/react";
 import { signOut } from "next-auth/react";
 import { User, LogOut, Menu } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useWebLanguage } from "@/lib/i18n";
 
 export function MobileTopBar() {
   const { data: session } = useSession();
   const [businessName, setBusinessName] = useState("");
   const router = useRouter();
+  const { t } = useWebLanguage();
 
   useEffect(() => {
     const cached = localStorage.getItem("businessName");
@@ -71,14 +73,14 @@ export function MobileTopBar() {
           <button
             onClick={() => router.push("/profile")}
             className="w-10 h-10 flex items-center justify-center rounded-lg text-[hsl(214,15%,60%)] hover:text-white hover:bg-[hsl(214,32%,22%)] transition-colors active:scale-95"
-            aria-label="Profile"
+            aria-label={t("navProfile")}
           >
             <User className="h-4 w-4" />
           </button>
           <button
             onClick={handleSignOut}
             className="w-10 h-10 flex items-center justify-center rounded-lg text-[hsl(214,15%,60%)] hover:text-red-400 hover:bg-red-950/30 transition-colors active:scale-95"
-            aria-label="Sign out"
+            aria-label={t("signOut")}
           >
             <LogOut className="h-4 w-4" />
           </button>

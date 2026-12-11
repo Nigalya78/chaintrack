@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/ui/PageHeader"
 import { NumericInput } from "@/components/ui/NumericInput"
 import { S } from "@/lib/form-styles"
 import { Plus, X } from "lucide-react"
+import { useWebLanguage } from "@/lib/i18n"
 
 type ChainTypeItem = { id: string; code: string; name: string; chainsPerKg: number; active: boolean }
 type Shop = { id: string; name: string; rateOt: number | string | null; rateMedium: number | string | null; rates?: Record<string, number> }
@@ -24,6 +25,7 @@ function getRate(s: Shop | undefined, code: string): number | null {
 
 export default function SalesPage() {
   const { data: session } = useSession()
+  const { t } = useWebLanguage()
   const [chainTypes, setChainTypes] = useState<ChainTypeItem[]>([])
   const [shops, setShops] = useState<Shop[]>([])
   const [sales, setSales] = useState<Sale[]>([])
@@ -89,55 +91,55 @@ export default function SalesPage() {
     }
   }
 
-  if (loading) return <div className="p-6 text-sm text-[hsl(var(--foreground-muted))] animate-pulse">Loading…</div>
+  if (loading) return <div className="p-6 text-sm text-[hsl(var(--foreground-muted))] animate-pulse">{t("loading")}</div>
 
   return (
     <div>
-      <PageHeader title="Sales" subtitle="Chain sales to shops"
+      <PageHeader title={t("salesTitle")} subtitle={t("salesSub")}
         action={<Button variant="gold" size="sm" onClick={() => { setError(""); setShowForm(!showForm) }}>
-          {showForm ? <><X className="h-4 w-4"/>Cancel</> : <><Plus className="h-4 w-4"/>Add</>}
+          {showForm ? <><X className="h-4 w-4"/>{t("cancel")}</> : <><Plus className="h-4 w-4"/>{t("add")}</>}
         </Button>} />
 
       {showForm && (
-        <Card title="New Sale" className="mb-4">
+        <Card title={t("newSale")} className="mb-4">
           <form onSubmit={submit} className="space-y-4">
             {error && <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{error}</div>}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium">Shop<span className="text-destructive ml-0.5">*</span></label>
+                <label className="block text-sm font-medium">{t("shopLabel")}<span className="text-destructive ml-0.5">*</span></label>
                 <select required value={f.shopId} onChange={e => handleShopOrTypeChange(e.target.value, f.chainType)} className={S.select}>
-                  <option value="">Select shop</option>
+                  <option value="">{t("selectShop")}</option>
                   {shops.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium">Chain Type</label>
+                <label className="block text-sm font-medium">{t("chainTypeLabel")}</label>
                 <select value={f.chainType} onChange={e => handleShopOrTypeChange(f.shopId, e.target.value)} className={S.select}>
                   {activeTypes.map(ct => <option key={ct.id} value={ct.code}>{ct.name}</option>)}
                 </select>
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium">Chains Sold<span className="text-destructive ml-0.5">*</span></label>
-                <NumericInput allowDecimal={false} required min={1} value={f.chainCount} onChange={v => setF(p => ({ ...p, chainCount: v }))} placeholder="Number of chains" />
+                <label className="block text-sm font-medium">{t("chainsSoldLabel")}<span className="text-destructive ml-0.5">*</span></label>
+                <NumericInput allowDecimal={false} required min={1} value={f.chainCount} onChange={v => setF(p => ({ ...p, chainCount: v }))} />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium">Rate/Chain (₹)<span className="text-destructive ml-0.5">*</span></label>
-                <NumericInput step="0.01" required min={0} value={f.pricePerChain} onChange={v => setF(p => ({ ...p, pricePerChain: v }))} placeholder="Price per chain" />
+                <label className="block text-sm font-medium">{t("ratePerChainLabel")}<span className="text-destructive ml-0.5">*</span></label>
+                <NumericInput step="0.01" required min={0} value={f.pricePerChain} onChange={v => setF(p => ({ ...p, pricePerChain: v }))} />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium">Date<span className="text-destructive ml-0.5">*</span></label>
+                <label className="block text-sm font-medium">{t("dateLabel")}<span className="text-destructive ml-0.5">*</span></label>
                 <input type="date" required value={f.saleDate} onChange={e => setF(p => ({ ...p, saleDate: e.target.value }))} className={S.date} />
               </div>
             </div>
-            {totalPrev && <div className={S.infoBanner}><span className="font-semibold">Total: ₹{totalPrev}</span><span className="opacity-70 ml-2 text-xs">({f.chainCount} × ₹{f.pricePerChain})</span></div>}
-            <Button type="submit" variant="gold" size="sm" disabled={submitting}>{submitting ? "Saving…" : "Save Sale"}</Button>
+            {totalPrev && <div className={S.infoBanner}><span className="font-semibold">{t("totalLabel")}: ₹{totalPrev}</span><span className="opacity-70 ml-2 text-xs">({f.chainCount} × ₹{f.pricePerChain})</span></div>}
+            <Button type="submit" variant="gold" size="sm" disabled={submitting}>{submitting ? t("saving") : t("saveSale")}</Button>
           </form>
         </Card>
       )}
 
-      <Card title="Sales History" subtitle={`${sales.length} records`}>
+      <Card title={t("historyTitle")} subtitle={`${sales.length} ${t("recordsSuffix")}`}>
         <DataTable
-          columns={["Date", "Shop", "Type", "Chains", "Rate", "Total"]}
+          columns={[t("colDate"), t("shopLabel"), t("colType"), t("chains"), t("ratePerChainLabel"), t("totalLabel")]}
           rows={sales.map(s => [s.saleDate, s.shopName, typeNameMap.get(s.chainType) || s.chainType, s.chainCount, s.pricePerChain != null ? `₹${Number(s.pricePerChain).toFixed(2)}` : "-", s.totalAmount != null ? `₹${Number(s.totalAmount).toLocaleString()}` : "-"])}
         />
       </Card>

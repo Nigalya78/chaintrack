@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/ui/PageHeader"
 import { NumericInput } from "@/components/ui/NumericInput"
 import { S } from "@/lib/form-styles"
 import { Plus, X } from "lucide-react"
+import { useWebLanguage } from "@/lib/i18n"
 
 type ChainTypeItem = { id: string; code: string; name: string; chainsPerKg: number; active: boolean }
 type Vendor = { id: string; name: string; rateOt: number | string | null; rateMedium: number | string | null; rates?: Record<string, number> }
@@ -25,6 +26,7 @@ function getRate(v: Vendor | undefined, code: string): number | null {
 
 export default function FinishingTransactionsPage() {
   const { data: session } = useSession()
+  const { t } = useWebLanguage()
   const [chainTypes, setChainTypes] = useState<ChainTypeItem[]>([])
   const [vendors, setVendors] = useState<Vendor[]>([])
   const [txs, setTxs] = useState<FinishingTx[]>([])
@@ -93,63 +95,63 @@ export default function FinishingTransactionsPage() {
     }
   }
 
-  if (loading) return <div className="p-6 text-sm text-[hsl(var(--foreground-muted))] animate-pulse">Loading…</div>
+  if (loading) return <div className="p-6 text-sm text-[hsl(var(--foreground-muted))] animate-pulse">{t("loading")}</div>
 
   return (
     <div>
-      <PageHeader title="Finishing" subtitle="Chains sent to and received from finishing vendors"
+      <PageHeader title={t("finishingTxTitle")} subtitle={t("finishingTxSub")}
         action={<Button variant="gold" size="sm" onClick={() => { setError(""); setShowForm(!showForm) }}>
-          {showForm ? <><X className="h-4 w-4"/>Cancel</> : <><Plus className="h-4 w-4"/>Add</>}
+          {showForm ? <><X className="h-4 w-4"/>{t("cancel")}</> : <><Plus className="h-4 w-4"/>{t("add")}</>}
         </Button>} />
 
       {showForm && (
-        <Card title="New Finishing Transaction" className="mb-4">
+        <Card title={t("newFinishingTx")} className="mb-4">
           <form onSubmit={submit} className="space-y-4">
             {error && <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{error}</div>}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium">Vendor<span className="text-destructive ml-0.5">*</span></label>
+                <label className="block text-sm font-medium">{t("finishingVendorLabel")}<span className="text-destructive ml-0.5">*</span></label>
                 <select required value={f.vendorId} onChange={e => handleVendorOrTypeChange(e.target.value, f.chainType)} className={S.select}>
-                  <option value="">Select vendor</option>
+                  <option value="">{t("selectVendor")}</option>
                   {vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
                 </select>
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium">Chain Type</label>
+                <label className="block text-sm font-medium">{t("chainTypeLabel")}</label>
                 <select value={f.chainType} onChange={e => handleVendorOrTypeChange(f.vendorId, e.target.value)} className={S.select}>
                   {activeTypes.map(ct => <option key={ct.id} value={ct.code}>{ct.name}</option>)}
                 </select>
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium">Given<span className="text-destructive ml-0.5">*</span></label>
-                <NumericInput allowDecimal={false} required min={0} value={f.chainsGiven} onChange={v => setF(p => ({ ...p, chainsGiven: v }))} placeholder="Chains sent" />
+                <label className="block text-sm font-medium">{t("chainsGivenLabel")}<span className="text-destructive ml-0.5">*</span></label>
+                <NumericInput allowDecimal={false} required min={0} value={f.chainsGiven} onChange={v => setF(p => ({ ...p, chainsGiven: v }))} />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium">Finished Received<span className="text-destructive ml-0.5">*</span></label>
-                <NumericInput allowDecimal={false} required min={0} value={f.finishedChainsReceived} onChange={v => setF(p => ({ ...p, finishedChainsReceived: v }))} placeholder="Chains back" />
+                <label className="block text-sm font-medium">{t("finishedReceivedLabel")}<span className="text-destructive ml-0.5">*</span></label>
+                <NumericInput allowDecimal={false} required min={0} value={f.finishedChainsReceived} onChange={v => setF(p => ({ ...p, finishedChainsReceived: v }))} />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium">Rate/Chain (₹)</label>
-                <NumericInput step="0.01" min={0} value={f.ratePerPiece} onChange={v => setF(p => ({ ...p, ratePerPiece: v }))} placeholder={defaultRate != null ? String(defaultRate) : "Optional"} />
+                <label className="block text-sm font-medium">{t("ratePerChainLabel")}</label>
+                <NumericInput step="0.01" min={0} value={f.ratePerPiece} onChange={v => setF(p => ({ ...p, ratePerPiece: v }))} placeholder={defaultRate != null ? String(defaultRate) : t("optional")} />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium">Date<span className="text-destructive ml-0.5">*</span></label>
+                <label className="block text-sm font-medium">{t("dateLabel")}<span className="text-destructive ml-0.5">*</span></label>
                 <input type="date" required value={f.transactionDate} onChange={e => setF(p => ({ ...p, transactionDate: e.target.value }))} className={S.date} />
               </div>
               <div className="space-y-1.5 sm:col-span-2">
-                <label className="block text-sm font-medium">Notes</label>
-                <Input value={f.notes} onChange={e => setF(p => ({ ...p, notes: e.target.value }))} placeholder="Optional" />
+                <label className="block text-sm font-medium">{t("notesLabel")}</label>
+                <Input value={f.notes} onChange={e => setF(p => ({ ...p, notes: e.target.value }))} placeholder={t("optional")} />
               </div>
             </div>
-            <Button type="submit" variant="gold" size="sm" disabled={submitting}>{submitting ? "Saving…" : "Save"}</Button>
+            <Button type="submit" variant="gold" size="sm" disabled={submitting}>{submitting ? t("saving") : t("saveTx")}</Button>
           </form>
         </Card>
       )}
 
-      <Card title="Transaction History" subtitle={`${txs.length} records`}>
+      <Card title={t("historyTitle")} subtitle={`${txs.length} ${t("recordsSuffix")}`}>
         <DataTable
-          columns={["Date", "Vendor", "Type", "Given", "Recv", "Rate"]}
-          rows={txs.map(t => [t.transactionDate, t.vendorName, typeNameMap.get(t.chainType) || t.chainType, t.chainsGiven, t.finishedChainsReceived, t.ratePerPiece != null ? `₹${Number(t.ratePerPiece).toFixed(2)}` : "-"])}
+          columns={[t("colDate"), t("finishingVendorLabel"), t("colType"), t("chainsGivenLabel"), t("finishedReceivedLabel"), t("ratePerChainLabel")]}
+          rows={txs.map(tx => [tx.transactionDate, tx.vendorName, typeNameMap.get(tx.chainType) || tx.chainType, tx.chainsGiven, tx.finishedChainsReceived, tx.ratePerPiece != null ? `₹${Number(tx.ratePerPiece).toFixed(2)}` : "-"])}
         />
       </Card>
     </div>

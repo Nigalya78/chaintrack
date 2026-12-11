@@ -27,6 +27,8 @@ import type { AuthStackParamList } from "../navigation/types";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "Login">;
 
+const HAS_BAKED_API_URL = Boolean(process.env.EXPO_PUBLIC_API_URL?.trim());
+
 export function LoginScreen({ navigation }: Props) {
   const { setSession } = useAuth();
   const { t } = useLanguage();
@@ -149,30 +151,34 @@ export function LoginScreen({ navigation }: Props) {
           </TouchableOpacity>
         </View>
 
-        <TouchableOpacity onPress={() => setShowServer((p) => !p)} style={styles.serverToggle}>
-          <Text style={styles.serverToggleText}>
-            {showServer ? t("hideServerSettings") : `${t("serverLabel")}: ${serverUrl || "auto"}`}
-          </Text>
-        </TouchableOpacity>
+        {!HAS_BAKED_API_URL && (
+          <>
+            <TouchableOpacity onPress={() => setShowServer((p) => !p)} style={styles.serverToggle}>
+              <Text style={styles.serverToggleText}>
+                {showServer ? t("hideServerSettings") : `${t("serverLabel")}: ${serverUrl || "auto"}`}
+              </Text>
+            </TouchableOpacity>
 
-        {showServer && (
-          <SectionCard title={t("backendServerTitle")} subtitle={t("backendServerSub")}>
-            <InputField
-              label={t("apiBaseUrlLabel")}
-              value={serverUrl}
-              onChangeText={setServerUrl}
-              placeholder="http://192.168.1.5:3000"
-              autoCapitalize="none"
-              keyboardType="url"
-              leftIcon="server-outline"
-            />
-            <PrimaryButton
-              title={serverSaved ? t("savedLabel") : t("saveServerUrlBtn")}
-              onPress={handleSaveServer}
-              variant="outline"
-              compact
-            />
-          </SectionCard>
+            {showServer && (
+              <SectionCard title={t("backendServerTitle")} subtitle={t("backendServerSub")}>
+                <InputField
+                  label={t("apiBaseUrlLabel")}
+                  value={serverUrl}
+                  onChangeText={setServerUrl}
+                  placeholder="http://192.168.1.5:3000"
+                  autoCapitalize="none"
+                  keyboardType="url"
+                  leftIcon="server-outline"
+                />
+                <PrimaryButton
+                  title={serverSaved ? t("savedLabel") : t("saveServerUrlBtn")}
+                  onPress={handleSaveServer}
+                  variant="outline"
+                  compact
+                />
+              </SectionCard>
+            )}
+          </>
         )}
       </KeyboardScrollView>
     </SafeAreaView>

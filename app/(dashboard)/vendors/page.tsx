@@ -12,6 +12,7 @@ import { NumericInput } from "@/components/ui/NumericInput"
 import { Select } from "@/components/ui/Select"
 import { S } from "@/lib/form-styles"
 import { Pencil, Trash2, Plus, X } from "lucide-react"
+import { useWebLanguage } from "@/lib/i18n"
 
 type ChainTypeItem = { id: string; code: string; name: string; chainsPerKg: number; active: boolean }
 type Vendor = { id: string; name: string; phone: string|null; area: string|null; type: "SUPPLIER"|"FINISHING"; rateOt: number|null; rateMedium: number|null; rates?: Record<string, number> }
@@ -38,6 +39,7 @@ function toRatesPayload(raw: Record<string, string>): Record<string, number> {
 
 export default function VendorsPage() {
   const { data: session } = useSession()
+  const { t } = useWebLanguage()
   const [chainTypes, setChainTypes] = useState<ChainTypeItem[]>([])
   const [rows, setRows] = useState<Vendor[]>([])
   const [loading, setLoading] = useState(true)
@@ -105,47 +107,47 @@ export default function VendorsPage() {
     setDeleting(false)
   }
 
-  if (loading) return <div className="p-6 text-sm text-[hsl(var(--foreground-muted))] animate-pulse">Loading…</div>
+  if (loading) return <div className="p-6 text-sm text-[hsl(var(--foreground-muted))] animate-pulse">{t("loading")}</div>
 
   const activeTypes = chainTypes.filter(c => c.active)
 
   return (
     <div>
-      <PageHeader title="Vendors" subtitle="Suppliers and finishing vendors"
+      <PageHeader title={t("navVendors")} subtitle={`${rows.length} ${t("recordsSuffix")}`}
         action={<Button variant="gold" size="sm" onClick={() => { setError(""); setShowForm(!showForm) }}>
-          {showForm ? <><X className="h-4 w-4"/>Cancel</> : <><Plus className="h-4 w-4"/>Add</>}
+          {showForm ? <><X className="h-4 w-4"/>{t("cancel")}</> : <><Plus className="h-4 w-4"/>{t("add")}</>}
         </Button>} />
 
       {showForm && (
-        <Card title="New Vendor" className="mb-4">
+        <Card title={`${t("add")} — ${t("navVendors")}`} className="mb-4">
           <form onSubmit={create} className="space-y-4">
             {error && <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{error}</div>}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium">Vendor Type</label>
+                <label className="block text-sm font-medium">{t("typeLabel")}</label>
                 <Select value={fd.type} onChange={e => setFd(p => ({ ...p, type: e.target.value as "SUPPLIER"|"FINISHING" }))}>
-                  <option value="SUPPLIER">Supplier</option>
-                  <option value="FINISHING">Finishing Vendor</option>
+                  <option value="SUPPLIER">{t("supplierLabel")}</option>
+                  <option value="FINISHING">{t("finishingVendorLabel")}</option>
                 </Select>
               </div>
-              <div className="space-y-1.5"><label className="block text-sm font-medium">Name<span className="text-destructive ml-0.5">*</span></label><Input required value={fd.name} onChange={e => setFd(p => ({ ...p, name: e.target.value }))} placeholder="Vendor name" /></div>
-              <div className="space-y-1.5"><label className="block text-sm font-medium">Phone</label><Input type="tel" value={fd.phone} onChange={e => setFd(p => ({ ...p, phone: e.target.value }))} placeholder="Optional" /></div>
-              <div className="space-y-1.5"><label className="block text-sm font-medium">Area</label><Input value={fd.area} onChange={e => setFd(p => ({ ...p, area: e.target.value }))} placeholder="Optional" /></div>
+              <div className="space-y-1.5"><label className="block text-sm font-medium">{t("nameLabel")}<span className="text-destructive ml-0.5">*</span></label><Input required value={fd.name} onChange={e => setFd(p => ({ ...p, name: e.target.value }))} placeholder={t("nameLabel")} /></div>
+              <div className="space-y-1.5"><label className="block text-sm font-medium">{t("phoneLabel")}</label><Input type="tel" value={fd.phone} onChange={e => setFd(p => ({ ...p, phone: e.target.value }))} placeholder={t("optional")} /></div>
+              <div className="space-y-1.5"><label className="block text-sm font-medium">{t("areaLabel")}</label><Input value={fd.area} onChange={e => setFd(p => ({ ...p, area: e.target.value }))} placeholder={t("optional")} /></div>
               {fd.type === "FINISHING" && activeTypes.map(ct => (
                 <div key={ct.id} className="space-y-1.5">
-                  <label className="block text-sm font-medium">{ct.name} Rate (₹)</label>
+                  <label className="block text-sm font-medium">{ct.name} {t("rateSuffix")}</label>
                   <NumericInput step="0.01" min={0} value={fd.rates[ct.code] ?? ""} onChange={v => setFd(p => ({ ...p, rates: { ...p.rates, [ct.code]: v } }))} />
                 </div>
               ))}
             </div>
-            <Button type="submit" variant="gold" size="sm">Save Vendor</Button>
+            <Button type="submit" variant="gold" size="sm">{t("save")}</Button>
           </form>
         </Card>
       )}
 
-      <Card title="All Vendors">
+      <Card title={t("navVendors")}>
         <DataTable
-          columns={["Type", "Name", "Phone", "Rates", ""]}
+          columns={[t("typeLabel"), t("nameLabel"), t("phoneLabel"), t("rateSuffix"), ""]}
           rows={rows.map(r => {
             const rateSummary = r.type === "FINISHING"
               ? chainTypes
@@ -157,45 +159,45 @@ export default function VendorsPage() {
                   .join(" · ") || "-"
               : "-"
             return [
-              <span key={r.id} className={`inline-flex text-[10px] font-medium px-1.5 py-0.5 rounded-full ${r.type === "FINISHING" ? "bg-violet-50 text-violet-700" : "bg-blue-50 text-blue-700"}`}>{r.type === "FINISHING" ? "Finishing" : "Supplier"}</span>,
+              <span key={r.id} className={`inline-flex text-[10px] font-medium px-1.5 py-0.5 rounded-full ${r.type === "FINISHING" ? "bg-violet-50 text-violet-700" : "bg-blue-50 text-blue-700"}`}>{r.type === "FINISHING" ? t("navFinishing") : t("supplierLabel")}</span>,
               r.name, r.phone || "-",
               rateSummary,
               <div key={r.id+"a"} className="flex items-center gap-1">
-                <button onClick={() => openEdit(r)} className={S.iconBtn} title="Edit"><Pencil className="h-3.5 w-3.5"/></button>
-                <button onClick={() => { setError(""); setDel(r) }} className={S.iconBtnDanger} title="Delete"><Trash2 className="h-3.5 w-3.5"/></button>
+                <button onClick={() => openEdit(r)} className={S.iconBtn} title={t("edit")}><Pencil className="h-3.5 w-3.5"/></button>
+                <button onClick={() => { setError(""); setDel(r) }} className={S.iconBtnDanger} title={t("delete")}><Trash2 className="h-3.5 w-3.5"/></button>
               </div>,
             ]
           })}
         />
       </Card>
 
-      <Dialog open={edit !== null} onClose={() => setEdit(null)} title={`Edit ${edit?.type === "FINISHING" ? "Finishing Vendor" : "Supplier"}`}>
+      <Dialog open={edit !== null} onClose={() => setEdit(null)} title={`${t("edit")} — ${edit?.type === "FINISHING" ? t("finishingVendorLabel") : t("supplierLabel")}`}>
         <form onSubmit={update} className="space-y-3">
           {error && <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{error}</div>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1.5"><label className="block text-sm font-medium">Name<span className="text-destructive ml-0.5">*</span></label><Input required value={ef.name} onChange={e => setEf(p => ({ ...p, name: e.target.value }))} /></div>
-            <div className="space-y-1.5"><label className="block text-sm font-medium">Phone</label><Input type="tel" value={ef.phone} onChange={e => setEf(p => ({ ...p, phone: e.target.value }))} /></div>
-            <div className="space-y-1.5"><label className="block text-sm font-medium">Area</label><Input value={ef.area} onChange={e => setEf(p => ({ ...p, area: e.target.value }))} /></div>
+            <div className="space-y-1.5"><label className="block text-sm font-medium">{t("nameLabel")}<span className="text-destructive ml-0.5">*</span></label><Input required value={ef.name} onChange={e => setEf(p => ({ ...p, name: e.target.value }))} /></div>
+            <div className="space-y-1.5"><label className="block text-sm font-medium">{t("phoneLabel")}</label><Input type="tel" value={ef.phone} onChange={e => setEf(p => ({ ...p, phone: e.target.value }))} /></div>
+            <div className="space-y-1.5"><label className="block text-sm font-medium">{t("areaLabel")}</label><Input value={ef.area} onChange={e => setEf(p => ({ ...p, area: e.target.value }))} /></div>
             {edit?.type === "FINISHING" && activeTypes.map(ct => (
               <div key={ct.id} className="space-y-1.5">
-                <label className="block text-sm font-medium">{ct.name} Rate (₹)</label>
+                <label className="block text-sm font-medium">{ct.name} {t("rateSuffix")}</label>
                 <NumericInput step="0.01" min={0} value={ef.rates[ct.code] ?? ""} onChange={v => setEf(p => ({ ...p, rates: { ...p.rates, [ct.code]: v } }))} />
               </div>
             ))}
           </div>
           <div className="flex justify-end gap-2 pt-1">
-            <Button type="button" variant="outline" size="sm" onClick={() => setEdit(null)}>Cancel</Button>
-            <Button type="submit" variant="gold" size="sm" disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => setEdit(null)}>{t("cancel")}</Button>
+            <Button type="submit" variant="gold" size="sm" disabled={saving}>{saving ? t("saving") : t("saveChanges")}</Button>
           </div>
         </form>
       </Dialog>
 
-      <Dialog open={del !== null} onClose={() => setDel(null)} title="Delete Vendor" description="This cannot be undone.">
+      <Dialog open={del !== null} onClose={() => setDel(null)} title={t("delete")} description={t("cannotUndo")}>
         {error && <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700 mb-3">{error}</div>}
-        <p className="text-sm text-[hsl(var(--foreground-muted))] mb-4">Delete <span className="font-semibold text-foreground">{del?.name}</span>?</p>
+        <p className="text-sm text-[hsl(var(--foreground-muted))] mb-4">{t("delete")} <span className="font-semibold text-foreground">{del?.name}</span>?</p>
         <div className="flex justify-end gap-2">
-          <Button variant="outline" size="sm" onClick={() => setDel(null)}>Cancel</Button>
-          <Button variant="danger" size="sm" onClick={doDelete} disabled={deleting}>{deleting ? "Deleting…" : "Delete"}</Button>
+          <Button variant="outline" size="sm" onClick={() => setDel(null)}>{t("cancel")}</Button>
+          <Button variant="danger" size="sm" onClick={doDelete} disabled={deleting}>{deleting ? t("deleting") : t("delete")}</Button>
         </div>
       </Dialog>
     </div>
