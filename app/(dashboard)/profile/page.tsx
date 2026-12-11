@@ -30,6 +30,7 @@ export default function ProfilePage() {
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [error, setError] = useState("")
   const [ef, setEf] = useState({ name: "", ownerName: "", phone: "", logo: "", address: "" })
 
   useEffect(() => { if (session?.user) load() }, [session])
@@ -45,22 +46,48 @@ export default function ProfilePage() {
   }
 
   async function save(e: React.FormEvent) {
-    e.preventDefault(); setSaving(true)
-    const res = await fetch("/api/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ business: ef }) })
-    if (res.ok) { const d = await res.json(); setProfile(p => p ? { ...p, business: d.business } : p); setEditing(false) }
-    setSaving(false)
+    e.preventDefault()
+    setError("")
+    setSaving(true)
+    try {
+      const res = await fetch("/api/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ business: ef }) })
+      const d = await res.json().catch(() => null)
+      if (!res.ok) {
+        setError(d?.error || "Failed to update profile")
+      } else {
+        setProfile(p => p ? { ...p, business: d.business } : p)
+        if (d.business?.name) localStorage.setItem("businessName", d.business.name)
+        setEditing(false)
+      }
+    } catch {
+      setError("Failed to update profile")
+    } finally {
+      setSaving(false)
+    }
   }
 
   async function upload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]; if (!file) return
+    setError("")
     setUploading(true)
-    const form = new FormData(); form.append("file", file)
-    const res = await fetch("/api/upload", { method: "POST", body: form })
-    if (res.ok) { const d = await res.json(); setEf(p => ({ ...p, logo: d.url })) }
-    setUploading(false)
+    try {
+      const form = new FormData(); form.append("file", file)
+      const res = await fetch("/api/upload", { method: "POST", body: form })
+      const d = await res.json().catch(() => null)
+      if (!res.ok) setError(d?.error || "Failed to upload logo")
+      else setEf(p => ({ ...p, logo: d.url }))
+    } catch {
+      setError("Failed to upload logo")
+    } finally {
+      setUploading(false)
+    }
   }
 
-  function cancel() { if (profile?.business) setEf({ name: profile.business.name, ownerName: profile.business.ownerName, phone: profile.business.phone, logo: profile.business.logo || "", address: profile.business.address || "" }); setEditing(false) }
+  function cancel() {
+    setError("")
+    if (profile?.business) setEf({ name: profile.business.name, ownerName: profile.business.ownerName, phone: profile.business.phone, logo: profile.business.logo || "", address: profile.business.address || "" })
+    setEditing(false)
+  }
 
   if (loading) return <div className="p-6 text-sm text-[hsl(var(--foreground-muted))] animate-pulse">Loading…</div>
   if (!profile) return <div className="p-6 text-sm text-[hsl(var(--foreground-muted))]">Failed to load profile.</div>
@@ -79,12 +106,13 @@ export default function ProfilePage() {
         {profile.business ? (
           <Card title="Business"
             action={!editing ? (
-              <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+              <Button variant="outline" size="sm" onClick={() => { setError(""); setEditing(true) }}>
                 <Pencil className="h-3 w-3" /> Edit
               </Button>
             ) : undefined}>
             {editing ? (
               <form onSubmit={save} className="space-y-3">
+                {error && <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{error}</div>}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5"><label className="block text-sm font-medium">Business Name<span className="text-destructive ml-0.5">*</span></label><Input required value={ef.name} onChange={e => setEf(p => ({ ...p, name: e.target.value }))} /></div>
                   <div className="space-y-1.5"><label className="block text-sm font-medium">Owner Name<span className="text-destructive ml-0.5">*</span></label><Input required value={ef.ownerName} onChange={e => setEf(p => ({ ...p, ownerName: e.target.value }))} /></div>
@@ -98,7 +126,10 @@ export default function ProfilePage() {
                         <input type="file" accept="image/*" onChange={upload} className="hidden" disabled={uploading} />
                       </label>
                     </div>
-                    {ef.logo && <img src={ef.logo} alt="Logo" className="mt-2 h-12 w-12 object-contain rounded-lg border border-border" />}
+                    {ef.logo && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={ef.logo} alt="Logo" className="mt-2 h-12 w-12 object-contain rounded-lg border border-border" />
+                    )}
                   </div>
                   <div className="space-y-1.5 sm:col-span-2"><label className="block text-sm font-medium">Address</label><Input value={ef.address} onChange={e => setEf(p => ({ ...p, address: e.target.value }))} placeholder="Business address" /></div>
                 </div>
@@ -109,7 +140,10 @@ export default function ProfilePage() {
               </form>
             ) : (
               <div>
-                {profile.business.logo && <img src={profile.business.logo} alt="Logo" className="mb-3 h-12 w-12 object-contain rounded-lg border border-border" />}
+                {profile.business.logo && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={profile.business.logo} alt="Logo" className="mb-3 h-12 w-12 object-contain rounded-lg border border-border" />
+                )}
                 <InfoRow icon={<Building2 className="h-3.5 w-3.5"/>} label="Business Name" value={profile.business.name} />
                 <InfoRow icon={<User className="h-3.5 w-3.5"/>} label="Owner" value={profile.business.ownerName} />
                 <InfoRow icon={<Phone className="h-3.5 w-3.5"/>} label="Phone" value={profile.business.phone} />

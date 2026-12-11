@@ -1,62 +1,52 @@
 export type ChainType = "OT" | "MEDIUM";
 
 export type DashboardData = {
-  kanniStockLeft: number;
-  kanniOtStockLeft: number;
-  kanniMediumStockLeft: number;
-  chainStock: number;
-  chainOtStock: number;
-  chainMediumStock: number;
-  pendingWithLabour: number;
-  pendingWithFinishing: number;
-  pendingWithFinishingOt: number;
-  pendingWithFinishingMedium: number;
-  finishedChainStock: number;
-  finishedChainOtStock: number;
-  finishedChainMediumStock: number;
-  monthlyRevenue: number;
-  labourPending: LabourPendingItem[];
-};
-
-export type LabourPendingItem = {
-  labourId: number;
-  labourName: string;
-  otPending: number;
-  mediumPending: number;
+  businessName: string;
+  setupCompleted: boolean;
+  totalPurchases: number;
+  totalSales: number;
+  totalLabourers: number;
+  totalSuppliers: number;
+  totalShops: number;
+  stockOT: number;
+  stockMedium: number;
+  monthlySales: { month: string; amount: number }[];
+  chainDistribution: { name: string; value: number }[];
 };
 
 export type Supplier = {
-  id: number;
+  id: string;
   name: string;
   phone: string;
-  area?: string;
+  area?: string | null;
 };
 
 export type Labour = {
-  id: number;
+  id: string;
   name: string;
-  phone: string;
-  rateOT?: number;
-  rateMedium?: number;
+  phone: string | null;
+  rateOt?: number | null;
+  rateMedium?: number | null;
+  active: boolean;
 };
 
 export type FinishingWorker = {
-  id: number;
+  id: string;
   name: string;
-  phone: string;
-  area?: string;
-  rateOT?: number;
-  rateMedium?: number;
+  phone: string | null;
+  area?: string | null;
+  rateOt?: number | null;
+  rateMedium?: number | null;
   active: boolean;
 };
 
 export type Shop = {
-  id: number;
+  id: string;
   name: string;
-  phone?: string;
-  area?: string;
-  rateOT?: number;
-  rateMedium?: number;
+  phone?: string | null;
+  area?: string | null;
+  rateOt?: number | null;
+  rateMedium?: number | null;
   active: boolean;
 };
 
@@ -77,44 +67,45 @@ export type MonthlyRevenueData = {
 };
 
 export type PurchaseTransaction = {
-  id: number;
-  supplierId: number;
+  id: string;
+  supplierId: string;
   supplierName: string;
   chainType: ChainType;
-  kilograms: string;
+  kilograms: string | number;
   packetCount: number;
-  pricePerKg: string;
-  totalCost: string;
+  pricePerKg: string | number;
+  totalCost: string | number;
   purchaseDate: string;
 };
 
 export type LabourTransaction = {
-  id: number;
-  labourId: number;
-  labourName: string;
+  id: string;
+  labourerId: string;
+  labourerName: string;
   chainType: ChainType;
   chainsGiven: number;
   chainsReceived: number;
-  ratePerPiece?: number;
-  amountGiven?: number;
+  ratePerPiece?: number | null;
+  amountGiven?: number | null;
   transactionDate: string;
-  notes?: string;
+  notes?: string | null;
 };
 
 export type FinishingTransaction = {
-  id: number;
-  finishingWorkerId: number;
-  workerName: string;
+  id: string;
+  vendorId: string;
+  vendorName: string;
   chainType: ChainType;
   chainsGiven: number;
   finishedChainsReceived: number;
-  ratePerPiece?: number;
+  ratePerPiece?: number | null;
   transactionDate: string;
-  notes?: string;
+  notes?: string | null;
 };
 
 export type SaleTransaction = {
-  id: number;
+  id: string;
+  shopId: string;
   shopName: string;
   chainType: ChainType;
   chainCount: number;

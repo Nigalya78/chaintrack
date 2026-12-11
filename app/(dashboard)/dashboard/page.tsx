@@ -19,11 +19,18 @@ type DashboardStats = {
   totalShops: number
   stockOT: number
   stockMedium: number
+  finishedStockByType?: { code: string; name: string; chainsPerKg: number; quantity: number }[]
   monthlySales: { month: string; amount: number }[]
   chainDistribution: { name: string; value: number }[]
 }
 
-const PIE_COLORS = ["#C9922A", "#1E2A3A"]
+const PIE_COLORS = ["#C9922A", "#1E2A3A", "#2563EB", "#059669", "#7C3AED", "#EA580C"]
+
+function formatCompactCurrency(val: number): string {
+  if (val >= 100000) return `₹${(val / 1000).toFixed(0)}k`
+  if (val >= 1000) return `₹${(val / 1000).toFixed(1).replace(/\.0$/, "")}k`
+  return `₹${val.toLocaleString()}`
+}
 
 function BarTooltip({ active, payload, label }: any) {
   if (!active || !payload?.length) return null
@@ -67,6 +74,12 @@ export default function DashboardPage() {
     </div>
   )
 
+  const stockItems = stats.finishedStockByType ?? [
+    { code: "OT", name: "OT", chainsPerKg: 24, quantity: stats.stockOT },
+    { code: "MEDIUM", name: "Medium", chainsPerKg: 40, quantity: stats.stockMedium },
+  ]
+  const totalFinished = stockItems.reduce((sum, s) => sum + Math.max(0, s.quantity), 0)
+
   return (
     <div className="space-y-4 sm:space-y-6">
 
@@ -97,9 +110,9 @@ export default function DashboardPage() {
 
       {/* KPI grid — 2 cols always, 4 cols lg */}
       <div className="grid gap-2.5 sm:gap-3 grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Purchases" value={`₹${(stats.totalPurchases/1000).toFixed(0)}k`}
+        <StatCard label="Purchases" value={formatCompactCurrency(stats.totalPurchases)}
           sub="Raw material" icon={<ShoppingBag className="h-3.5 w-3.5 text-orange-500" />} accent="bg-orange-50" />
-        <StatCard label="Sales" value={`₹${(stats.totalSales/1000).toFixed(0)}k`}
+        <StatCard label="Sales" value={formatCompactCurrency(stats.totalSales)}
           sub="Revenue" icon={<TrendingUp className="h-3.5 w-3.5 text-emerald-500" />} accent="bg-emerald-50" />
         <StatCard label="Labourers" value={stats.totalLabourers}
           sub="Workforce" icon={<Users className="h-3.5 w-3.5 text-blue-500" />} accent="bg-blue-50" />
@@ -107,34 +120,27 @@ export default function DashboardPage() {
           sub={`${stats.totalSuppliers} suppliers`} icon={<Store className="h-3.5 w-3.5 text-violet-500" />} accent="bg-violet-50" />
       </div>
 
-      {/* Stock cards */}
-      <div className="grid gap-2.5 sm:gap-3 grid-cols-2">
-        <div className="bg-white rounded-xl border border-border shadow-sm p-3 sm:p-4">
-          <div className="flex items-center justify-between mb-2">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-[hsl(var(--foreground-muted))]">OT Stock</p>
-            <div className="p-1.5 bg-[hsl(38,66%,93%)] rounded-lg">
-              <Package className="h-3 w-3 text-[#C9922A]" />
+      {/* Dynamic stock cards */}
+      <div className="grid gap-2.5 sm:gap-3 grid-cols-2 lg:grid-cols-3">
+        {stockItems.map((item, idx) => {
+          const pct = totalFinished > 0 ? Math.round((Math.max(0, item.quantity) / totalFinished) * 100) : 0
+          const color = PIE_COLORS[idx % PIE_COLORS.length]
+          return (
+            <div key={item.code} className="bg-white rounded-xl border border-border shadow-sm p-3 sm:p-4">
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[hsl(var(--foreground-muted))]">{item.name}</p>
+                <div className="p-1.5 bg-[hsl(38,66%,93%)] rounded-lg">
+                  <Package className="h-3 w-3" style={{ color }} />
+                </div>
+              </div>
+              <p className="text-2xl sm:text-3xl font-bold">{item.quantity.toLocaleString()}</p>
+              <p className="text-[10px] text-[hsl(var(--foreground-muted))] mt-0.5">finished · {item.chainsPerKg}/kg</p>
+              <div className="mt-2 h-1 w-full bg-muted rounded-full overflow-hidden">
+                <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: color }} />
+              </div>
             </div>
-          </div>
-          <p className="text-2xl sm:text-3xl font-bold">{stats.stockOT.toLocaleString()}</p>
-          <p className="text-[10px] text-[hsl(var(--foreground-muted))] mt-0.5">finished chains</p>
-          <div className="mt-2 h-1 w-full bg-muted rounded-full overflow-hidden">
-            <div className="h-full bg-[#C9922A] rounded-full" style={{ width: `${stats.stockOT > 0 ? 65 : 0}%` }} />
-          </div>
-        </div>
-        <div className="bg-white rounded-xl border border-border shadow-sm p-3 sm:p-4">
-          <div className="flex items-center justify-between mb-2">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-[hsl(var(--foreground-muted))]">Medium</p>
-            <div className="p-1.5 bg-blue-50 rounded-lg">
-              <Package className="h-3 w-3 text-blue-500" />
-            </div>
-          </div>
-          <p className="text-2xl sm:text-3xl font-bold">{stats.stockMedium.toLocaleString()}</p>
-          <p className="text-[10px] text-[hsl(var(--foreground-muted))] mt-0.5">finished chains</p>
-          <div className="mt-2 h-1 w-full bg-muted rounded-full overflow-hidden">
-            <div className="h-full bg-blue-400 rounded-full" style={{ width: `${stats.stockMedium > 0 ? 65 : 0}%` }} />
-          </div>
-        </div>
+          )
+        })}
       </div>
 
       {/* Charts — stacked on mobile, side by side on md+ */}
@@ -162,7 +168,7 @@ export default function DashboardPage() {
         <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
           <div className="px-4 py-3 border-b border-border/50">
             <p className="text-sm font-semibold">Chain Distribution</p>
-            <p className="text-[10px] text-[hsl(var(--foreground-muted))]">OT vs Medium</p>
+            <p className="text-[10px] text-[hsl(var(--foreground-muted))]">Finished stock by type</p>
           </div>
           <div className="p-3 sm:p-4 h-48 sm:h-60">
             <ResponsiveContainer width="100%" height="100%">

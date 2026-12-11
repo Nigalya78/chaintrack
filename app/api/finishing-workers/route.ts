@@ -1,70 +1,88 @@
-import { NextResponse } from "next/server";
-import { ensureSchema, query } from "@/lib/db";
+export const dynamic = "force-dynamic"
 
-type WorkerRow = {
-  id: number;
-  name: string;
-  phone: string;
-  area: string | null;
-  rate_ot: string | null;
-  rate_medium: string | null;
-  active: boolean;
-};
-
-function mapWorker(row: WorkerRow) {
-  return {
-    id: row.id,
-    name: row.name,
-    phone: row.phone,
-    area: row.area ?? undefined,
-    rateOT: row.rate_ot ? Number(row.rate_ot) : undefined,
-    rateMedium: row.rate_medium ? Number(row.rate_medium) : undefined,
-    active: row.active,
-  };
-}
+import { NextResponse } from "next/server"
+import { prisma } from "@/lib/prisma"
+import { auth } from "@/lib/auth"
 
 export async function GET() {
   try {
-    await ensureSchema();
-    const rows = await query<WorkerRow>(
-      "SELECT id, name, phone, area, rate_ot, rate_medium, active FROM finishing_workers ORDER BY id DESC",
-    );
-    return NextResponse.json(rows.map(mapWorker), { status: 200 });
+    const session = await auth()
+    const userId = session?.user?.id
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    const business = await prisma.business.findUnique({ where: { userId } })
+    if (!business) {
+      return NextResponse.json({ error: "Business not found" }, { status: 404 })
+    }
+
+    const rows = await prisma.finishingVendor.findMany({
+      where: { businessId: business.id },
+      orderBy: { createdAt: "desc" },
+    })
+
+    return NextResponse.json(
+      rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        phone: r.phone ?? "",
+        area: r.area ?? undefined,
+        rateOT: r.rateOt ? Number(r.rateOt) : undefined,
+        rateMedium: r.rateMedium ? Number(r.rateMedium) : undefined,
+        active: r.active,
+      }))
+    )
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to fetch finishing workers";
-    return NextResponse.json({ message }, { status: 500 });
+    console.error("Finishing workers fetch error:", error)
+    return NextResponse.json({ error: "Failed to fetch finishing workers" }, { status: 500 })
   }
 }
 
 export async function POST(request: Request) {
   try {
-    await ensureSchema();
-    const body = (await request.json()) as {
-      name?: string;
-      phone?: string;
-      area?: string;
-      rateOT?: number;
-      rateMedium?: number;
-    };
-
-    const name = body.name?.trim();
-    const phone = body.phone?.trim();
-    if (!name || !phone) {
-      return NextResponse.json({ message: "name and phone are required" }, { status: 400 });
+    const session = await auth()
+    const userId = session?.user?.id
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    const rows = await query<WorkerRow>(
-      `
-      INSERT INTO finishing_workers (name, phone, area, rate_ot, rate_medium)
-      VALUES ($1, $2, $3, $4, $5)
-      RETURNING id, name, phone, area, rate_ot, rate_medium, active
-      `,
-      [name, phone, body.area?.trim() || null, body.rateOT ?? null, body.rateMedium ?? null],
-    );
+    const business = await prisma.business.findUnique({ where: { userId } })
+    if (!business) {
+      return NextResponse.json({ error: "Business not found" }, { status: 404 })
+    }
 
-    return NextResponse.json(mapWorker(rows[0]), { status: 201 });
+    const body = await request.json()
+    const name = typeof body?.name === "string" ? body.name.trim() : ""
+    if (!name) {
+      return NextResponse.json({ error: "Name is required" }, { status: 400 })
+    }
+
+    const created = await prisma.finishingVendor.create({
+      data: {
+        businessId: business.id,
+        name,
+        phone: typeof body.phone === "string" && body.phone.trim() ? body.phone.trim() : null,
+        area: typeof body.area === "string" && body.area.trim() ? body.area.trim() : null,
+        rateOt: body.rateOT ?? body.rateOt ?? null,
+        rateMedium: body.rateMedium ?? null,
+      },
+    })
+
+    return NextResponse.json(
+      {
+        id: created.id,
+        name: created.name,
+        phone: created.phone ?? "",
+        area: created.area ?? undefined,
+        rateOT: created.rateOt ? Number(created.rateOt) : undefined,
+        rateMedium: created.rateMedium ? Number(created.rateMedium) : undefined,
+        active: created.active,
+      },
+      { status: 201 }
+    )
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to create finishing worker";
-    return NextResponse.json({ message }, { status: 500 });
+    console.error("Finishing worker creation error:", error)
+    return NextResponse.json({ error: "Failed to create finishing worker" }, { status: 500 })
   }
 }

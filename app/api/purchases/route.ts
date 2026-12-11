@@ -1,24 +1,20 @@
-export const dynamic = 'force-dynamic'
+export const dynamic = "force-dynamic"
 
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { auth } from "@/lib/auth"
-
-function packetMultiplier(chainType: string) {
-  return chainType === "OT" ? 24 : 40
-}
+import { getAuthUserId } from "@/lib/mobile-auth"
+import { ensureBusinessChainTypes, normalizeChainCode } from "@/lib/chain-types"
 
 export async function GET(request: Request) {
   try {
-    const session = await auth()
-    const token = session?.user as any
-    
-    if (!token?.id) {
+    const userId = await getAuthUserId(request)
+
+    if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const business = await prisma.business.findUnique({
-      where: { userId: token.id as string }
+      where: { userId },
     })
 
     if (!business) {
@@ -29,14 +25,15 @@ export async function GET(request: Request) {
       where: { businessId: business.id },
       include: {
         supplier: {
-          select: { name: true }
-        }
+          select: { name: true },
+        },
       },
-      orderBy: { purchaseDate: "desc" }
+      orderBy: { purchaseDate: "desc" },
     })
 
     const data = purchases.map((p) => ({
       id: p.id,
+      supplierId: p.supplierId,
       supplierName: p.supplier.name,
       chainType: p.chainType,
       kilograms: p.kilograms,
@@ -58,15 +55,14 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const session = await auth()
-    const token = session?.user as any
-    
-    if (!token?.id) {
+    const userId = await getAuthUserId(request)
+
+    if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const business = await prisma.business.findUnique({
-      where: { userId: token.id as string }
+      where: { userId },
     })
 
     if (!business) {
@@ -74,43 +70,78 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json()
+    const supplierId = typeof body?.supplierId === "string" ? body.supplierId : ""
+    const rawCode = typeof body?.chainType === "string" ? normalizeChainCode(body.chainType) : ""
+    const kilograms = Number(body?.kilograms)
+    const pricePerKg = Number(body?.pricePerKg)
+    const purchaseDate = body?.purchaseDate ? new Date(body.purchaseDate) : null
 
-    const packets = body.packetCount ? parseInt(body.packetCount) : Math.round(body.kilograms * packetMultiplier(body.chainType))
-    const totalCost = Number((body.kilograms * body.pricePerKg).toFixed(2))
+    if (!supplierId || !rawCode) {
+      return NextResponse.json({ error: "Supplier and chain type are required" }, { status: 400 })
+    }
+    if (!Number.isFinite(kilograms) || kilograms <= 0) {
+      return NextResponse.json({ error: "Kilograms must be greater than 0" }, { status: 400 })
+    }
+    if (!Number.isFinite(pricePerKg) || pricePerKg < 0) {
+      return NextResponse.json({ error: "Price per kg must be 0 or greater" }, { status: 400 })
+    }
+    if (!purchaseDate || Number.isNaN(purchaseDate.getTime())) {
+      return NextResponse.json({ error: "Valid purchase date is required" }, { status: 400 })
+    }
 
-    const purchase = await prisma.purchase.create({
-      data: {
-        businessId: business.id,
-        supplierId: body.supplierId,
-        chainType: body.chainType,
-        kilograms: body.kilograms,
-        packetCount: packets,
-        pricePerKg: body.pricePerKg,
-        totalCost,
-        purchaseDate: new Date(body.purchaseDate),
-      }
+    const chainTypes = await ensureBusinessChainTypes(business.id)
+    const chainTypeRow = chainTypes.find((c) => c.code === rawCode)
+    if (!chainTypeRow) {
+      return NextResponse.json({ error: "Invalid chain type" }, { status: 400 })
+    }
+
+    const supplier = await prisma.supplier.findFirst({
+      where: { id: supplierId, businessId: business.id },
     })
 
-    // Update inventory - increase kanni stock
-    const kanniType = body.chainType === "OT" ? "KANNI_OT" : "KANNI_MEDIUM"
-    await prisma.inventory.upsert({
-      where: {
-        businessId_type: {
+    if (!supplier) {
+      return NextResponse.json({ error: "Supplier not found" }, { status: 404 })
+    }
+
+    const packets = body.packetCount
+      ? Math.max(0, Math.trunc(Number(body.packetCount)))
+      : Math.round(kilograms * chainTypeRow.chainsPerKg)
+    const totalCost = Number((kilograms * pricePerKg).toFixed(2))
+    const kanniType = `KANNI_${chainTypeRow.code}`
+
+    const purchase = await prisma.$transaction(async (tx) => {
+      const created = await tx.purchase.create({
+        data: {
+          businessId: business.id,
+          supplierId: supplier.id,
+          chainType: chainTypeRow.code,
+          kilograms,
+          packetCount: packets,
+          pricePerKg,
+          totalCost,
+          purchaseDate,
+        },
+      })
+
+      await tx.inventory.upsert({
+        where: {
+          businessId_type: {
+            businessId: business.id,
+            type: kanniType,
+          },
+        },
+        update: {
+          quantity: { increment: kilograms },
+        },
+        create: {
           businessId: business.id,
           type: kanniType,
-        }
-      },
-      update: {
-        quantity: {
-          increment: body.kilograms,
-        }
-      },
-      create: {
-        businessId: business.id,
-        type: kanniType,
-        quantity: body.kilograms,
-        unit: "kg",
-      }
+          quantity: kilograms,
+          unit: "kg",
+        },
+      })
+
+      return created
     })
 
     return NextResponse.json(purchase)

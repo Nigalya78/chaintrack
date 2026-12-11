@@ -1,20 +1,20 @@
-export const dynamic = 'force-dynamic'
+export const dynamic = "force-dynamic"
 
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { auth } from "@/lib/auth"
+import { getAuthUserId } from "@/lib/mobile-auth"
+import { ensureBusinessChainTypes } from "@/lib/chain-types"
 
 export async function GET(request: Request) {
   try {
-    const session = await auth()
-    const token = session?.user as any
-    
-    if (!token?.id) {
+    const userId = await getAuthUserId(request)
+
+    if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const business = await prisma.business.findUnique({
-      where: { userId: token.id as string }
+      where: { userId },
     })
 
     if (!business) {
@@ -22,109 +22,94 @@ export async function GET(request: Request) {
     }
 
     const [
+      chainTypes,
       totalPurchases,
       totalSales,
       totalLabourers,
       totalSuppliers,
       totalShops,
-      openingBalance,
-      purchases,
+      inventoryRows,
       sales,
-      labourTransactions,
-      finishingTransactions,
     ] = await Promise.all([
+      ensureBusinessChainTypes(business.id),
       prisma.purchase.aggregate({
         where: { businessId: business.id },
-        _sum: { totalCost: true }
+        _sum: { totalCost: true },
       }),
       prisma.sale.aggregate({
         where: { businessId: business.id },
-        _sum: { totalAmount: true }
+        _sum: { totalAmount: true },
       }),
       prisma.labourer.count({
-        where: { businessId: business.id }
+        where: { businessId: business.id },
       }),
       prisma.supplier.count({
-        where: { businessId: business.id }
+        where: { businessId: business.id },
       }),
       prisma.shop.count({
-        where: { businessId: business.id }
-      }),
-      prisma.openingBalance.findUnique({
-        where: { businessId: business.id }
-      }),
-      prisma.purchase.findMany({
         where: { businessId: business.id },
-        select: { chainType: true, packetCount: true }
+      }),
+      prisma.inventory.findMany({
+        where: { businessId: business.id },
+        select: { type: true, quantity: true },
       }),
       prisma.sale.findMany({
         where: { businessId: business.id },
-        select: { chainType: true, chainCount: true, totalAmount: true, saleDate: true }
-      }),
-      prisma.labourTransaction.findMany({
-        where: { businessId: business.id },
-        select: { chainType: true, chainsGiven: true, chainsReceived: true }
-      }),
-      prisma.finishingTransaction.findMany({
-        where: { businessId: business.id },
-        select: { chainType: true, chainsGiven: true, finishedChainsReceived: true }
+        select: { totalAmount: true, saleDate: true },
       }),
     ])
 
-    const purchasedOT = purchases.filter(p => p.chainType === "OT").reduce((sum, p) => sum + p.packetCount, 0)
-    const purchasedMedium = purchases.filter(p => p.chainType === "MEDIUM").reduce((sum, p) => sum + p.packetCount, 0)
-    
-    const labourGivenOT = labourTransactions.filter(l => l.chainType === "OT").reduce((sum, l) => sum + l.chainsGiven, 0)
-    const labourGivenMedium = labourTransactions.filter(l => l.chainType === "MEDIUM").reduce((sum, l) => sum + l.chainsGiven, 0)
-    
-    const labourReceivedOT = labourTransactions.filter(l => l.chainType === "OT").reduce((sum, l) => sum + l.chainsReceived, 0)
-    const labourReceivedMedium = labourTransactions.filter(l => l.chainType === "MEDIUM").reduce((sum, l) => sum + l.chainsReceived, 0)
-    
-    const finishingGivenOT = finishingTransactions.filter(f => f.chainType === "OT").reduce((sum, f) => sum + f.chainsGiven, 0)
-    const finishingGivenMedium = finishingTransactions.filter(f => f.chainType === "MEDIUM").reduce((sum, f) => sum + f.chainsGiven, 0)
-    
-    const finishingReceivedOT = finishingTransactions.filter(f => f.chainType === "OT").reduce((sum, f) => sum + f.finishedChainsReceived, 0)
-    const finishingReceivedMedium = finishingTransactions.filter(f => f.chainType === "MEDIUM").reduce((sum, f) => sum + f.finishedChainsReceived, 0)
-    
-    const salesOT = sales.filter(s => s.chainType === "OT").reduce((sum, s) => sum + s.chainCount, 0)
-    const salesMedium = sales.filter(s => s.chainType === "MEDIUM").reduce((sum, s) => sum + s.chainCount, 0)
+    const invMap = new Map<string, number>()
+    for (const row of inventoryRows) {
+      invMap.set(row.type, Number(row.quantity) || 0)
+    }
 
-    const openingOtChains = openingBalance?.otChains || 0
-    const openingMediumChains = openingBalance?.mediumChains || 0
-    const openingFinishingOtChains = openingBalance?.finishingOtChains || 0
-    const openingFinishingMediumChains = openingBalance?.finishingMediumChains || 0
+    const finishedStockByType = chainTypes
+      .filter((ct) => ct.active)
+      .map((ct) => ({
+        code: ct.code,
+        name: ct.name,
+        chainsPerKg: ct.chainsPerKg,
+        quantity: invMap.get(`FINISHED_CHAIN_${ct.code}`) ?? 0,
+      }))
 
-    const stockOT = openingOtChains + labourReceivedOT - finishingGivenOT + openingFinishingOtChains - salesOT
-    const stockMedium = openingMediumChains + labourReceivedMedium - finishingGivenMedium + openingFinishingMediumChains - salesMedium
+    const stockOT = invMap.get("FINISHED_CHAIN_OT") ?? 0
+    const stockMedium = invMap.get("FINISHED_CHAIN_MEDIUM") ?? 0
 
+    const now = new Date()
     const monthlySales = Array.from({ length: 6 }, (_, i) => {
-      const date = new Date()
-      date.setMonth(date.getMonth() - i)
-      const month = date.toLocaleString('default', { month: 'short' })
+      const date = new Date(now.getFullYear(), now.getMonth() - i, 1)
+      const month = date.toLocaleString("default", { month: "short" })
       const monthSales = sales
-        .filter(s => {
+        .filter((s) => {
           const saleDate = new Date(s.saleDate)
-          return saleDate.getMonth() === date.getMonth() && saleDate.getFullYear() === date.getFullYear()
+          return (
+            saleDate.getMonth() === date.getMonth() &&
+            saleDate.getFullYear() === date.getFullYear()
+          )
         })
-        .reduce((sum, s) => sum + (s.totalAmount?.toNumber() || 0), 0)
+        .reduce((sum, s) => sum + (Number(s.totalAmount) || 0), 0)
       return { month, amount: monthSales }
     }).reverse()
 
-    const chainDistribution = [
-      { name: "OT", value: stockOT },
-      { name: "Medium", value: stockMedium },
-    ]
+    const chainDistribution = finishedStockByType.map((item) => ({
+      name: item.name,
+      code: item.code,
+      value: Math.max(0, item.quantity),
+    }))
 
     const result = {
       businessName: business.name,
       setupCompleted: business.setupCompleted,
-      totalPurchases: totalPurchases._sum.totalCost?.toNumber() || 0,
-      totalSales: totalSales._sum.totalAmount?.toNumber() || 0,
+      totalPurchases: Number(totalPurchases._sum.totalCost ?? 0),
+      totalSales: Number(totalSales._sum.totalAmount ?? 0),
       totalLabourers,
       totalSuppliers,
       totalShops,
       stockOT,
       stockMedium,
+      finishedStockByType,
+      chainTypes,
       monthlySales,
       chainDistribution,
     }

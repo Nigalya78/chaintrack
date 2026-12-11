@@ -1,20 +1,20 @@
-export const dynamic = 'force-dynamic'
+export const dynamic = "force-dynamic"
 
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { auth } from "@/lib/auth"
+import { getAuthUserId } from "@/lib/mobile-auth"
+import { ensureBusinessChainTypes, extractRates, normalizeChainCode } from "@/lib/chain-types"
 
 export async function GET(request: Request) {
   try {
-    const session = await auth()
-    const token = session?.user as any
-    
-    if (!token?.id) {
+    const userId = await getAuthUserId(request)
+
+    if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const business = await prisma.business.findUnique({
-      where: { userId: token.id as string }
+      where: { userId },
     })
 
     if (!business) {
@@ -25,14 +25,15 @@ export async function GET(request: Request) {
       where: { businessId: business.id },
       include: {
         vendor: {
-          select: { name: true }
-        }
+          select: { name: true },
+        },
       },
-      orderBy: { transactionDate: "desc" }
+      orderBy: { transactionDate: "desc" },
     })
 
     const data = transactions.map((t) => ({
       id: t.id,
+      vendorId: t.vendorId,
       vendorName: t.vendor.name,
       chainType: t.chainType,
       chainsGiven: t.chainsGiven,
@@ -54,15 +55,14 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const session = await auth()
-    const token = session?.user as any
-    
-    if (!token?.id) {
+    const userId = await getAuthUserId(request)
+
+    if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const business = await prisma.business.findUnique({
-      where: { userId: token.id as string }
+      where: { userId },
     })
 
     if (!business) {
@@ -70,77 +70,111 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json()
+    const vendorId = typeof body?.vendorId === "string" ? body.vendorId : ""
+    const rawCode = typeof body?.chainType === "string" ? normalizeChainCode(body.chainType) : ""
+    const chainsGiven = Math.trunc(Number(body?.chainsGiven ?? 0))
+    const finishedChainsReceived = Math.trunc(Number(body?.finishedChainsReceived ?? 0))
+    const transactionDate = body?.transactionDate ? new Date(body.transactionDate) : null
 
-    const vendor = await prisma.finishingVendor.findUnique({
-      where: { id: body.vendorId }
+    if (!vendorId || !rawCode) {
+      return NextResponse.json({ error: "Vendor and chain type are required" }, { status: 400 })
+    }
+    if (!Number.isFinite(chainsGiven) || chainsGiven < 0 || !Number.isFinite(finishedChainsReceived) || finishedChainsReceived < 0) {
+      return NextResponse.json({ error: "Quantities cannot be negative" }, { status: 400 })
+    }
+    if (chainsGiven === 0 && finishedChainsReceived === 0) {
+      return NextResponse.json({ error: "Enter chains given or finished chains received" }, { status: 400 })
+    }
+    if (!transactionDate || Number.isNaN(transactionDate.getTime())) {
+      return NextResponse.json({ error: "Valid transaction date is required" }, { status: 400 })
+    }
+
+    const chainTypes = await ensureBusinessChainTypes(business.id)
+    const chainTypeRow = chainTypes.find((c) => c.code === rawCode)
+    if (!chainTypeRow) {
+      return NextResponse.json({ error: "Invalid chain type" }, { status: 400 })
+    }
+
+    const vendor = await prisma.finishingVendor.findFirst({
+      where: { id: vendorId, businessId: business.id },
     })
 
     if (!vendor) {
       return NextResponse.json({ error: "Vendor not found" }, { status: 404 })
     }
 
-    const transaction = await prisma.finishingTransaction.create({
-      data: {
-        businessId: business.id,
-        vendorId: body.vendorId,
-        chainType: body.chainType,
-        chainsGiven: body.chainsGiven,
-        finishedChainsReceived: body.finishedChainsReceived,
-        ratePerPiece: body.ratePerPiece || null,
-        transactionDate: new Date(body.transactionDate),
-        notes: body.notes || null,
-      }
-    })
+    const vendorRates = extractRates(vendor)
+    const defaultRate = vendorRates[chainTypeRow.code]
+    const ratePerPiece =
+      body.ratePerPiece !== undefined && body.ratePerPiece !== null && body.ratePerPiece !== ""
+        ? Number(body.ratePerPiece)
+        : defaultRate !== undefined && defaultRate !== null
+        ? Number(defaultRate)
+        : null
 
-    // Update inventory
-    // When chains are given to vendor, decrease chain stock
-    // When finished chains are received, increase finished chain stock
-    const chainType = body.chainType === "OT" ? "CHAIN_OT" : "CHAIN_MEDIUM"
-    const finishedChainType = body.chainType === "OT" ? "FINISHED_CHAIN_OT" : "FINISHED_CHAIN_MEDIUM"
-
-    if (body.chainsGiven > 0) {
-      await prisma.inventory.upsert({
-        where: {
-          businessId_type: {
-            businessId: business.id,
-            type: chainType,
-          }
-        },
-        update: {
-          quantity: {
-            decrement: body.chainsGiven,
-          }
-        },
-        create: {
-          businessId: business.id,
-          type: chainType,
-          quantity: -body.chainsGiven,
-          unit: "pieces",
-        }
-      })
+    if (ratePerPiece !== null && (!Number.isFinite(ratePerPiece) || ratePerPiece < 0)) {
+      return NextResponse.json({ error: "Rate per piece must be 0 or greater" }, { status: 400 })
     }
 
-    if (body.finishedChainsReceived > 0) {
-      await prisma.inventory.upsert({
-        where: {
-          businessId_type: {
+    const chainInventoryType = `CHAIN_${chainTypeRow.code}`
+    const finishedChainType = `FINISHED_CHAIN_${chainTypeRow.code}`
+
+    const transaction = await prisma.$transaction(async (tx) => {
+      const created = await tx.finishingTransaction.create({
+        data: {
+          businessId: business.id,
+          vendorId: vendor.id,
+          chainType: chainTypeRow.code,
+          chainsGiven,
+          finishedChainsReceived,
+          ratePerPiece,
+          transactionDate,
+          notes: typeof body.notes === "string" && body.notes.trim() ? body.notes.trim() : null,
+        },
+      })
+
+      if (chainsGiven > 0) {
+        await tx.inventory.upsert({
+          where: {
+            businessId_type: {
+              businessId: business.id,
+              type: chainInventoryType,
+            },
+          },
+          update: {
+            quantity: { decrement: chainsGiven },
+          },
+          create: {
+            businessId: business.id,
+            type: chainInventoryType,
+            quantity: -chainsGiven,
+            unit: "pieces",
+          },
+        })
+      }
+
+      if (finishedChainsReceived > 0) {
+        await tx.inventory.upsert({
+          where: {
+            businessId_type: {
+              businessId: business.id,
+              type: finishedChainType,
+            },
+          },
+          update: {
+            quantity: { increment: finishedChainsReceived },
+          },
+          create: {
             businessId: business.id,
             type: finishedChainType,
-          }
-        },
-        update: {
-          quantity: {
-            increment: body.finishedChainsReceived,
-          }
-        },
-        create: {
-          businessId: business.id,
-          type: finishedChainType,
-          quantity: body.finishedChainsReceived,
-          unit: "pieces",
-        }
-      })
-    }
+            quantity: finishedChainsReceived,
+            unit: "pieces",
+          },
+        })
+      }
+
+      return created
+    })
 
     return NextResponse.json(transaction)
   } catch (error) {

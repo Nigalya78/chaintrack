@@ -1,20 +1,19 @@
-export const dynamic = 'force-dynamic'
+export const dynamic = "force-dynamic"
 
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { auth } from "@/lib/auth"
+import { getAuthUserId } from "@/lib/mobile-auth"
 
 export async function GET(request: Request) {
   try {
-    const session = await auth()
-    const token = session?.user as any
-    
-    if (!token?.id) {
+    const userId = await getAuthUserId(request)
+
+    if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const business = await prisma.business.findUnique({
-      where: { userId: token.id as string }
+      where: { userId },
     })
 
     if (!business) {
@@ -23,7 +22,7 @@ export async function GET(request: Request) {
 
     const suppliers = await prisma.supplier.findMany({
       where: { businessId: business.id },
-      orderBy: { createdAt: "desc" }
+      orderBy: { createdAt: "desc" },
     })
 
     return NextResponse.json(suppliers)
@@ -38,15 +37,14 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const session = await auth()
-    const token = session?.user as any
-    
-    if (!token?.id) {
+    const userId = await getAuthUserId(request)
+
+    if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const business = await prisma.business.findUnique({
-      where: { userId: token.id as string }
+      where: { userId },
     })
 
     if (!business) {
@@ -54,14 +52,20 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json()
+    const name = typeof body?.name === "string" ? body.name.trim() : ""
+    const phone = typeof body?.phone === "string" ? body.phone.trim() : ""
+
+    if (!name || !phone) {
+      return NextResponse.json({ error: "Name and phone are required" }, { status: 400 })
+    }
 
     const supplier = await prisma.supplier.create({
       data: {
         businessId: business.id,
-        name: body.name,
-        phone: body.phone,
-        area: body.area || null,
-      }
+        name,
+        phone,
+        area: typeof body.area === "string" && body.area.trim() ? body.area.trim() : null,
+      },
     })
 
     return NextResponse.json(supplier)

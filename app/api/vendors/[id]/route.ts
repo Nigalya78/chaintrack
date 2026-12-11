@@ -1,23 +1,23 @@
-export const dynamic = 'force-dynamic'
+export const dynamic = "force-dynamic"
 
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { auth } from "@/lib/auth"
+import { getAuthUserId } from "@/lib/mobile-auth"
+import { buildRatesPayload, extractRates } from "@/lib/chain-types"
 
 export async function DELETE(
   request: Request,
   { params }: { params: { id: string } }
 ) {
   try {
-    const session = await auth()
-    const token = session?.user as any
+    const userId = await getAuthUserId(request)
 
-    if (!token?.id) {
+    if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const business = await prisma.business.findUnique({
-      where: { userId: token.id as string }
+      where: { userId },
     })
 
     if (!business) {
@@ -30,7 +30,7 @@ export async function DELETE(
 
     if (type === "SUPPLIER") {
       const existing = await prisma.supplier.findFirst({
-        where: { id, businessId: business.id }
+        where: { id, businessId: business.id },
       })
       if (!existing) {
         return NextResponse.json({ error: "Supplier not found" }, { status: 404 })
@@ -39,7 +39,7 @@ export async function DELETE(
       return NextResponse.json({ success: true })
     } else if (type === "FINISHING") {
       const existing = await prisma.finishingVendor.findFirst({
-        where: { id, businessId: business.id }
+        where: { id, businessId: business.id },
       })
       if (!existing) {
         return NextResponse.json({ error: "Finishing vendor not found" }, { status: 404 })
@@ -60,15 +60,14 @@ export async function PUT(
   { params }: { params: { id: string } }
 ) {
   try {
-    const session = await auth()
-    const token = session?.user as any
+    const userId = await getAuthUserId(request)
 
-    if (!token?.id) {
+    if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const business = await prisma.business.findUnique({
-      where: { userId: token.id as string }
+      where: { userId },
     })
 
     if (!business) {
@@ -78,14 +77,13 @@ export async function PUT(
     const body = await request.json()
     const { id } = params
 
-    if (!body.name?.trim()) {
+    if (typeof body?.name !== "string" || !body.name.trim()) {
       return NextResponse.json({ error: "Name is required" }, { status: 400 })
     }
 
     if (body.type === "SUPPLIER") {
-      // Check the record belongs to this business
       const existing = await prisma.supplier.findFirst({
-        where: { id, businessId: business.id }
+        where: { id, businessId: business.id },
       })
       if (!existing) {
         return NextResponse.json({ error: "Supplier not found" }, { status: 404 })
@@ -95,30 +93,32 @@ export async function PUT(
         where: { id },
         data: {
           name: body.name.trim(),
-          phone: body.phone?.trim() || null,
-          area: body.area?.trim() || null,
-        }
+          phone: typeof body.phone === "string" ? body.phone.trim() : "",
+          area: typeof body.area === "string" && body.area.trim() ? body.area.trim() : null,
+        },
       })
-      return NextResponse.json({ ...updated, type: "SUPPLIER" })
+      return NextResponse.json({ ...updated, type: "SUPPLIER", rates: {} })
     } else if (body.type === "FINISHING") {
       const existing = await prisma.finishingVendor.findFirst({
-        where: { id, businessId: business.id }
+        where: { id, businessId: business.id },
       })
       if (!existing) {
         return NextResponse.json({ error: "Finishing vendor not found" }, { status: 404 })
       }
 
+      const rateData = buildRatesPayload(body)
       const updated = await prisma.finishingVendor.update({
         where: { id },
         data: {
           name: body.name.trim(),
-          phone: body.phone?.trim() || null,
-          area: body.area?.trim() || null,
-          rateOt: body.rateOt ?? null,
-          rateMedium: body.rateMedium ?? null,
-        }
+          phone: typeof body.phone === "string" && body.phone.trim() ? body.phone.trim() : null,
+          area: typeof body.area === "string" && body.area.trim() ? body.area.trim() : null,
+          rateOt: rateData.rateOt,
+          rateMedium: rateData.rateMedium,
+          rates: rateData.rates,
+        },
       })
-      return NextResponse.json({ ...updated, type: "FINISHING" })
+      return NextResponse.json({ ...updated, type: "FINISHING", rates: extractRates(updated) })
     } else {
       return NextResponse.json({ error: "Invalid vendor type" }, { status: 400 })
     }

@@ -1,21 +1,20 @@
-export const dynamic = 'force-dynamic'
+export const dynamic = "force-dynamic"
 
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { auth } from "@/lib/auth"
+import { getAuthUserId } from "@/lib/mobile-auth"
 
 export async function GET(request: Request) {
   try {
-    const session = await auth()
-    const token = session?.user as any
-    
-    if (!token?.id) {
+    const userId = await getAuthUserId(request)
+
+    if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const user = await prisma.user.findUnique({
-      where: { id: token.id as string },
-      include: { business: true }
+      where: { id: userId },
+      include: { business: true },
     })
 
     if (!user) {
@@ -24,14 +23,16 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       email: user.email,
-      business: user.business ? {
-        name: user.business.name,
-        ownerName: user.business.ownerName,
-        phone: user.business.phone,
-        logo: user.business.logo,
-        address: user.business.address,
-        setupCompleted: user.business.setupCompleted,
-      } : null,
+      business: user.business
+        ? {
+            name: user.business.name,
+            ownerName: user.business.ownerName,
+            phone: user.business.phone,
+            logo: user.business.logo,
+            address: user.business.address,
+            setupCompleted: user.business.setupCompleted,
+          }
+        : null,
     })
   } catch (error) {
     console.error("Profile fetch error:", error)
@@ -44,19 +45,28 @@ export async function GET(request: Request) {
 
 export async function PUT(request: Request) {
   try {
-    const session = await auth()
-    const token = session?.user as any
-    
-    if (!token?.id) {
+    const userId = await getAuthUserId(request)
+
+    if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const body = await request.json()
-    const { business } = body
+    const businessInput = body?.business
+    const name = typeof businessInput?.name === "string" ? businessInput.name.trim() : ""
+    const ownerName = typeof businessInput?.ownerName === "string" ? businessInput.ownerName.trim() : ""
+    const phone = typeof businessInput?.phone === "string" ? businessInput.phone.trim() : ""
+
+    if (!name || !ownerName) {
+      return NextResponse.json(
+        { error: "Business name and owner name are required" },
+        { status: 400 }
+      )
+    }
 
     const user = await prisma.user.findUnique({
-      where: { id: token.id as string },
-      include: { business: true }
+      where: { id: userId },
+      include: { business: true },
     })
 
     if (!user) {
@@ -70,12 +80,12 @@ export async function PUT(request: Request) {
     const updatedBusiness = await prisma.business.update({
       where: { id: user.business.id },
       data: {
-        name: business.name,
-        ownerName: business.ownerName,
-        phone: business.phone,
-        logo: business.logo,
-        address: business.address,
-      }
+        name,
+        ownerName,
+        phone,
+        logo: typeof businessInput.logo === "string" && businessInput.logo.trim() ? businessInput.logo.trim() : null,
+        address: typeof businessInput.address === "string" && businessInput.address.trim() ? businessInput.address.trim() : null,
+      },
     })
 
     return NextResponse.json({
@@ -87,7 +97,7 @@ export async function PUT(request: Request) {
         logo: updatedBusiness.logo,
         address: updatedBusiness.address,
         setupCompleted: updatedBusiness.setupCompleted,
-      }
+      },
     })
   } catch (error) {
     console.error("Profile update error:", error)

@@ -1,20 +1,20 @@
-export const dynamic = 'force-dynamic'
+export const dynamic = "force-dynamic"
 
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { auth } from "@/lib/auth"
+import { getAuthUserId } from "@/lib/mobile-auth"
+import { buildRatesPayload, extractRates } from "@/lib/chain-types"
 
 export async function GET(request: Request) {
   try {
-    const session = await auth()
-    const token = session?.user as any
-    
-    if (!token?.id) {
+    const userId = await getAuthUserId(request)
+
+    if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const business = await prisma.business.findUnique({
-      where: { userId: token.id as string }
+      where: { userId },
     })
 
     if (!business) {
@@ -23,10 +23,15 @@ export async function GET(request: Request) {
 
     const shops = await prisma.shop.findMany({
       where: { businessId: business.id },
-      orderBy: { createdAt: "desc" }
+      orderBy: { createdAt: "desc" },
     })
 
-    return NextResponse.json(shops)
+    return NextResponse.json(
+      shops.map((s) => ({
+        ...s,
+        rates: extractRates(s),
+      }))
+    )
   } catch (error) {
     console.error("Shops fetch error:", error)
     return NextResponse.json(
@@ -38,15 +43,14 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const session = await auth()
-    const token = session?.user as any
-    
-    if (!token?.id) {
+    const userId = await getAuthUserId(request)
+
+    if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const business = await prisma.business.findUnique({
-      where: { userId: token.id as string }
+      where: { userId },
     })
 
     if (!business) {
@@ -54,19 +58,27 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json()
+    const name = typeof body?.name === "string" ? body.name.trim() : ""
+
+    if (!name) {
+      return NextResponse.json({ error: "Name is required" }, { status: 400 })
+    }
+
+    const rateData = buildRatesPayload(body)
 
     const shop = await prisma.shop.create({
       data: {
         businessId: business.id,
-        name: body.name,
-        phone: body.phone || null,
-        area: body.area || null,
-        rateOt: body.rateOt || null,
-        rateMedium: body.rateMedium || null,
-      }
+        name,
+        phone: typeof body.phone === "string" && body.phone.trim() ? body.phone.trim() : null,
+        area: typeof body.area === "string" && body.area.trim() ? body.area.trim() : null,
+        rateOt: rateData.rateOt,
+        rateMedium: rateData.rateMedium,
+        rates: rateData.rates,
+      },
     })
 
-    return NextResponse.json(shop)
+    return NextResponse.json({ ...shop, rates: extractRates(shop) })
   } catch (error) {
     console.error("Shop creation error:", error)
     return NextResponse.json(

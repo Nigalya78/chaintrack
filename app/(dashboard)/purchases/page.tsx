@@ -10,26 +10,38 @@ import { NumericInput } from "@/components/ui/NumericInput"
 import { S } from "@/lib/form-styles"
 import { Plus, X } from "lucide-react"
 
+type ChainTypeItem = { id: string; code: string; name: string; chainsPerKg: number; active: boolean }
 type Supplier = { id: string; name: string }
-type Purchase = { id: string; supplierName: string; chainType: string; kilograms: number; packetCount: number; pricePerKg: number; totalCost: number; purchaseDate: string }
-const CHAINS_PER_KG: Record<string, number> = { OT: 24, MEDIUM: 40 }
+type Purchase = { id: string; supplierName: string; chainType: string; kilograms: number | string; packetCount: number; pricePerKg: number | string; totalCost: number | string; purchaseDate: string }
 
 export default function PurchasesPage() {
   const { data: session } = useSession()
+  const [chainTypes, setChainTypes] = useState<ChainTypeItem[]>([])
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [purchases, setPurchases] = useState<Purchase[]>([])
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState("")
   const [f, setF] = useState({ supplierId: "", chainType: "OT", kilograms: "", pricePerKg: "", purchaseDate: new Date().toISOString().slice(0, 10) })
 
-  const chainsPerKg = CHAINS_PER_KG[f.chainType] ?? 24
+  const activeTypes = chainTypes.filter(c => c.active)
+  const typeNameMap = new Map(chainTypes.map(c => [c.code, c.name]))
+  const selectedType = chainTypes.find(c => c.code === f.chainType)
+  const chainsPerKg = selectedType?.chainsPerKg ?? 24
   const autoPackets = f.kilograms ? Math.round(parseFloat(f.kilograms) * chainsPerKg) : 0
   const totalPrev = f.kilograms && f.pricePerKg ? (parseFloat(f.kilograms) * parseFloat(f.pricePerKg)).toFixed(2) : null
 
   useEffect(() => { if (session?.user) load() }, [session])
 
   async function load() {
-    const [s, p] = await Promise.all([fetch("/api/suppliers"), fetch("/api/purchases")])
+    const [ct, s, p] = await Promise.all([fetch("/api/chain-types"), fetch("/api/suppliers"), fetch("/api/purchases")])
+    if (ct.ok) {
+      const cts: ChainTypeItem[] = await ct.json()
+      setChainTypes(cts)
+      const first = cts.find(c => c.active)?.code || cts[0]?.code
+      if (first) setF(prev => cts.some(c => c.code === prev.chainType) ? prev : { ...prev, chainType: first })
+    }
     if (s.ok) setSuppliers(await s.json())
     if (p.ok) setPurchases(await p.json())
     setLoading(false)
@@ -37,9 +49,33 @@ export default function PurchasesPage() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    const res = await fetch("/api/purchases", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ supplierId: f.supplierId, chainType: f.chainType, kilograms: parseFloat(f.kilograms), pricePerKg: parseFloat(f.pricePerKg), purchaseDate: f.purchaseDate }) })
-    if (res.ok) { setShowForm(false); setF({ supplierId: "", chainType: "OT", kilograms: "", pricePerKg: "", purchaseDate: new Date().toISOString().slice(0, 10) }); load() }
+    setError("")
+    setSubmitting(true)
+    try {
+      const res = await fetch("/api/purchases", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          supplierId: f.supplierId,
+          chainType: f.chainType,
+          kilograms: parseFloat(f.kilograms),
+          pricePerKg: parseFloat(f.pricePerKg),
+          purchaseDate: f.purchaseDate,
+        }),
+      })
+      const d = await res.json().catch(() => null)
+      if (!res.ok) {
+        setError(d?.error || "Failed to save purchase")
+      } else {
+        setShowForm(false)
+        setF(prev => ({ supplierId: "", chainType: prev.chainType, kilograms: "", pricePerKg: "", purchaseDate: new Date().toISOString().slice(0, 10) }))
+        await load()
+      }
+    } catch {
+      setError("Failed to save purchase")
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   if (loading) return <div className="p-6 text-sm text-[hsl(var(--foreground-muted))] animate-pulse">Loading…</div>
@@ -47,13 +83,14 @@ export default function PurchasesPage() {
   return (
     <div>
       <PageHeader title="Purchases" subtitle="Raw material from suppliers"
-        action={<Button variant="gold" size="sm" onClick={() => setShowForm(!showForm)}>
+        action={<Button variant="gold" size="sm" onClick={() => { setError(""); setShowForm(!showForm) }}>
           {showForm ? <><X className="h-4 w-4"/>Cancel</> : <><Plus className="h-4 w-4"/>Add</>}
         </Button>} />
 
       {showForm && (
         <Card title="New Purchase" className="mb-4">
           <form onSubmit={submit} className="space-y-4">
+            {error && <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{error}</div>}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium">Supplier<span className="text-destructive ml-0.5">*</span></label>
@@ -65,13 +102,14 @@ export default function PurchasesPage() {
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium">Chain Type</label>
                 <select value={f.chainType} onChange={e => setF(p => ({ ...p, chainType: e.target.value }))} className={S.select}>
-                  <option value="OT">OT</option>
-                  <option value="MEDIUM">Medium</option>
+                  {activeTypes.map(ct => (
+                    <option key={ct.id} value={ct.code}>{ct.name} ({ct.chainsPerKg}/kg)</option>
+                  ))}
                 </select>
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium">Kilograms<span className="text-destructive ml-0.5">*</span></label>
-                <NumericInput step="0.001" required value={f.kilograms} onChange={v => setF(p => ({ ...p, kilograms: v }))} placeholder="e.g. 2.500" />
+                <NumericInput step="0.001" required min={0.001} value={f.kilograms} onChange={v => setF(p => ({ ...p, kilograms: v }))} placeholder="e.g. 2.500" />
               </div>
               <div className="space-y-1.5">
                 <label className="block text-xs sm:text-sm font-medium text-[hsl(var(--foreground-muted))]">Chains (auto · {chainsPerKg}/kg)</label>
@@ -81,7 +119,7 @@ export default function PurchasesPage() {
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium">Price/kg (₹)<span className="text-destructive ml-0.5">*</span></label>
-                <NumericInput step="0.01" required value={f.pricePerKg} onChange={v => setF(p => ({ ...p, pricePerKg: v }))} placeholder="e.g. 5500" />
+                <NumericInput step="0.01" required min={0} value={f.pricePerKg} onChange={v => setF(p => ({ ...p, pricePerKg: v }))} placeholder="e.g. 5500" />
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium">Date<span className="text-destructive ml-0.5">*</span></label>
@@ -89,7 +127,7 @@ export default function PurchasesPage() {
               </div>
             </div>
             {totalPrev && <div className={S.infoBanner}><span className="font-semibold">Total: ₹{totalPrev}</span><span className="opacity-70 ml-2 text-xs">({f.kilograms}kg × ₹{f.pricePerKg})</span></div>}
-            <Button type="submit" variant="gold" size="sm">Save Purchase</Button>
+            <Button type="submit" variant="gold" size="sm" disabled={submitting}>{submitting ? "Saving…" : "Save Purchase"}</Button>
           </form>
         </Card>
       )}
@@ -97,7 +135,7 @@ export default function PurchasesPage() {
       <Card title="Purchase History" subtitle={`${purchases.length} records`}>
         <DataTable
           columns={["Date", "Supplier", "Type", "Kg", "Chains", "Total"]}
-          rows={purchases.map(p => [p.purchaseDate, p.supplierName, p.chainType, Number(p.kilograms).toFixed(3), p.packetCount.toLocaleString(), `₹${Number(p.totalCost).toLocaleString()}` ])}
+          rows={purchases.map(p => [p.purchaseDate, p.supplierName, typeNameMap.get(p.chainType) || p.chainType, Number(p.kilograms).toFixed(3), p.packetCount.toLocaleString(), `₹${Number(p.totalCost).toLocaleString()}`])}
         />
       </Card>
     </div>

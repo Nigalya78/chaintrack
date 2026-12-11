@@ -1,14 +1,13 @@
 export const dynamic = 'force-dynamic'
 
 import { NextResponse } from "next/server"
-import { auth } from "@/lib/auth"
+import { getAuthUserId } from "@/lib/mobile-auth"
 
 export async function POST(request: Request) {
   try {
-    const session = await auth()
-    const token = session?.user as any
+    const userId = await getAuthUserId(request)
     
-    if (!token?.id) {
+    if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 

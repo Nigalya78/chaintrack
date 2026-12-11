@@ -26,6 +26,7 @@ export default function SetupPage() {
   const router = useRouter()
   const [step, setStep] = useState(1)
   const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState("")
   const [data, setData] = useState<SetupData>({
     businessDetails: {},
     openingInventory: { kanniOtKg: 0, kanniMediumKg: 0, otChains: 0, mediumChains: 0, finishingOtChains: 0, finishingMediumChains: 0 },
@@ -34,54 +35,79 @@ export default function SetupPage() {
   const [newL, setNewL] = useState<Labourer>(emptyL)
   const [newV, setNewV] = useState<Vendor>(emptyV)
 
-  function addL() { if (!newL.name.trim()) return; setData(p => ({ ...p, labourers: [...p.labourers, { ...newL }] })); setNewL(emptyL) }
+  function addL() { if (!newL.name.trim()) return; setData(p => ({ ...p, labourers: [...p.labourers, { ...newL, name: newL.name.trim() }] })); setNewL(emptyL) }
   function remL(i: number) { setData(p => ({ ...p, labourers: p.labourers.filter((_, idx) => idx !== i) })) }
-  function addV() { if (!newV.name.trim()) return; setData(p => ({ ...p, vendors: [...p.vendors, { ...newV }] })); setNewV(emptyV) }
+  function addV() { if (!newV.name.trim()) return; setData(p => ({ ...p, vendors: [...p.vendors, { ...newV, name: newV.name.trim() }] })); setNewV(emptyV) }
   function remV(i: number) { setData(p => ({ ...p, vendors: p.vendors.filter((_, idx) => idx !== i) })) }
 
   async function handleSubmit() {
     setIsLoading(true)
+    setError("")
     try {
-      const userId = localStorage.getItem("setupUserId")
-      const businessId = localStorage.getItem("setupBusinessId")
-      const fromReg = localStorage.getItem("fromRegistration") === "true"
       const prev = localStorage.getItem("previousPage")
-      if (!userId || !businessId) { router.push("/login"); return }
-      const res = await fetch("/api/setup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, userId, businessId, complete: true }) })
-      if (!res.ok) { const d = await res.json(); throw new Error(d.error || "Setup failed") }
-      localStorage.removeItem("setupUserId"); localStorage.removeItem("setupBusinessId")
-      localStorage.removeItem("fromRegistration"); localStorage.removeItem("previousPage")
-      router.push(fromReg ? "/login" : prev || "/dashboard")
-    } catch (err) { alert(err instanceof Error ? err.message : "Setup failed.") }
-    finally { setIsLoading(false) }
+      const res = await fetch("/api/setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...data, complete: true }),
+      })
+      const d = await res.json().catch(() => null)
+      if (!res.ok) {
+        if (res.status === 401) {
+          router.push("/login")
+          return
+        }
+        throw new Error(d?.error || "Setup failed")
+      }
+      localStorage.removeItem("setupUserId")
+      localStorage.removeItem("setupBusinessId")
+      localStorage.removeItem("fromRegistration")
+      localStorage.removeItem("previousPage")
+      router.push(prev || "/dashboard")
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Setup failed.")
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   async function handleSkip() {
     setIsLoading(true)
+    setError("")
     try {
-      const userId = localStorage.getItem("setupUserId")
-      const businessId = localStorage.getItem("setupBusinessId")
       const fromReg = localStorage.getItem("fromRegistration") === "true"
       const prev = localStorage.getItem("previousPage")
       if (fromReg) {
-        if (!userId || !businessId) { router.push("/login"); return }
-        await fetch("/api/setup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId, businessId, complete: false }) })
+        const res = await fetch("/api/setup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ complete: false }),
+        })
+        if (res.status === 401) {
+          router.push("/login")
+          return
+        }
       }
-      localStorage.removeItem("setupUserId"); localStorage.removeItem("setupBusinessId")
-      localStorage.removeItem("fromRegistration"); localStorage.removeItem("previousPage")
-      router.push(fromReg ? "/login" : prev || "/dashboard")
-    } catch (err) { alert(err instanceof Error ? err.message : "Skip failed.") }
-    finally { setIsLoading(false) }
+      localStorage.removeItem("setupUserId")
+      localStorage.removeItem("setupBusinessId")
+      localStorage.removeItem("fromRegistration")
+      localStorage.removeItem("previousPage")
+      router.push(prev || "/dashboard")
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Skip failed.")
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   return (
     <div className="min-h-screen bg-[hsl(var(--background))] px-4 py-6 sm:py-10">
       <div className="max-w-xl mx-auto space-y-6">
 
-        {/* Logo */}
-        <div className="flex justify-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="ChainTrack" className="h-16 w-auto max-w-[140px] object-contain" />
+        {/* Brand heading */}
+        <div className="text-center">
+          <h1 className="text-2xl font-bold tracking-tight text-[hsl(214,32%,17%)]">
+            Chain<span className="text-[#C9922A]">Track</span>
+          </h1>
         </div>
 
         {/* Stepper */}
@@ -100,6 +126,12 @@ export default function SetupPage() {
             )
           })}
         </div>
+
+        {error && (
+          <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+            {error}
+          </div>
+        )}
 
         {/* Step panel */}
         <div className="bg-white rounded-2xl border border-border shadow-sm overflow-hidden">
@@ -134,15 +166,22 @@ export default function SetupPage() {
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--foreground-muted))] mb-2">Kanni (Raw Material)</p>
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1.5"><label className="block text-xs font-medium">OT Kanni (kg)</label><NumericInput step="0.001" value={data.openingInventory.kanniOtKg} onChange={v => setData(p => ({ ...p, openingInventory: { ...p.openingInventory, kanniOtKg: parseFloat(v)||0 } }))} /></div>
-                    <div className="space-y-1.5"><label className="block text-xs font-medium">Medium Kanni (kg)</label><NumericInput step="0.001" value={data.openingInventory.kanniMediumKg} onChange={v => setData(p => ({ ...p, openingInventory: { ...p.openingInventory, kanniMediumKg: parseFloat(v)||0 } }))} /></div>
+                    <div className="space-y-1.5"><label className="block text-xs font-medium">OT Kanni (kg)</label><NumericInput step="0.001" min={0} value={data.openingInventory.kanniOtKg} onChange={v => setData(p => ({ ...p, openingInventory: { ...p.openingInventory, kanniOtKg: parseFloat(v)||0 } }))} /></div>
+                    <div className="space-y-1.5"><label className="block text-xs font-medium">Medium Kanni (kg)</label><NumericInput step="0.001" min={0} value={data.openingInventory.kanniMediumKg} onChange={v => setData(p => ({ ...p, openingInventory: { ...p.openingInventory, kanniMediumKg: parseFloat(v)||0 } }))} /></div>
                   </div>
                 </div>
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--foreground-muted))] mb-2">Unfinished Chains</p>
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1.5"><label className="block text-xs font-medium">OT Chains</label><NumericInput allowDecimal={false} value={data.openingInventory.otChains} onChange={v => setData(p => ({ ...p, openingInventory: { ...p.openingInventory, otChains: parseInt(v)||0 } }))} /></div>
-                    <div className="space-y-1.5"><label className="block text-xs font-medium">Medium Chains</label><NumericInput allowDecimal={false} value={data.openingInventory.mediumChains} onChange={v => setData(p => ({ ...p, openingInventory: { ...p.openingInventory, mediumChains: parseInt(v)||0 } }))} /></div>
+                    <div className="space-y-1.5"><label className="block text-xs font-medium">OT Chains</label><NumericInput allowDecimal={false} min={0} value={data.openingInventory.otChains} onChange={v => setData(p => ({ ...p, openingInventory: { ...p.openingInventory, otChains: parseInt(v)||0 } }))} /></div>
+                    <div className="space-y-1.5"><label className="block text-xs font-medium">Medium Chains</label><NumericInput allowDecimal={false} min={0} value={data.openingInventory.mediumChains} onChange={v => setData(p => ({ ...p, openingInventory: { ...p.openingInventory, mediumChains: parseInt(v)||0 } }))} /></div>
+                  </div>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--foreground-muted))] mb-2">Finished Chains</p>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5"><label className="block text-xs font-medium">Finished OT</label><NumericInput allowDecimal={false} min={0} value={data.openingInventory.finishingOtChains} onChange={v => setData(p => ({ ...p, openingInventory: { ...p.openingInventory, finishingOtChains: parseInt(v)||0 } }))} /></div>
+                    <div className="space-y-1.5"><label className="block text-xs font-medium">Finished Medium</label><NumericInput allowDecimal={false} min={0} value={data.openingInventory.finishingMediumChains} onChange={v => setData(p => ({ ...p, openingInventory: { ...p.openingInventory, finishingMediumChains: parseInt(v)||0 } }))} /></div>
                   </div>
                 </div>
               </div>
@@ -156,10 +195,10 @@ export default function SetupPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1.5"><label className="block text-xs font-medium">Name</label><Input value={newL.name} placeholder="Labourer name" onChange={e => setNewL(p => ({ ...p, name: e.target.value }))} /></div>
                     <div className="space-y-1.5"><label className="block text-xs font-medium">Phone</label><Input type="tel" value={newL.phone} placeholder="Optional" onChange={e => setNewL(p => ({ ...p, phone: e.target.value }))} /></div>
-                    <div className="space-y-1.5"><label className="block text-xs font-medium">OT Rate (₹)</label><NumericInput step="0.01" value={newL.rateOt} onChange={v => setNewL(p => ({ ...p, rateOt: parseFloat(v)||0 }))} placeholder="e.g. 2.50" /></div>
-                    <div className="space-y-1.5"><label className="block text-xs font-medium">Medium Rate (₹)</label><NumericInput step="0.01" value={newL.rateMedium} onChange={v => setNewL(p => ({ ...p, rateMedium: parseFloat(v)||0 }))} placeholder="e.g. 1.75" /></div>
-                    <div className="space-y-1.5"><label className="block text-xs font-medium">OT Chains (pending)</label><NumericInput allowDecimal={false} value={newL.otChains} onChange={v => setNewL(p => ({ ...p, otChains: parseInt(v)||0 }))} /></div>
-                    <div className="space-y-1.5"><label className="block text-xs font-medium">Medium Chains (pending)</label><NumericInput allowDecimal={false} value={newL.mediumChains} onChange={v => setNewL(p => ({ ...p, mediumChains: parseInt(v)||0 }))} /></div>
+                    <div className="space-y-1.5"><label className="block text-xs font-medium">OT Rate (₹)</label><NumericInput step="0.01" min={0} value={newL.rateOt} onChange={v => setNewL(p => ({ ...p, rateOt: parseFloat(v)||0 }))} placeholder="e.g. 2.50" /></div>
+                    <div className="space-y-1.5"><label className="block text-xs font-medium">Medium Rate (₹)</label><NumericInput step="0.01" min={0} value={newL.rateMedium} onChange={v => setNewL(p => ({ ...p, rateMedium: parseFloat(v)||0 }))} placeholder="e.g. 1.75" /></div>
+                    <div className="space-y-1.5"><label className="block text-xs font-medium">OT Chains (pending)</label><NumericInput allowDecimal={false} min={0} value={newL.otChains} onChange={v => setNewL(p => ({ ...p, otChains: parseInt(v)||0 }))} /></div>
+                    <div className="space-y-1.5"><label className="block text-xs font-medium">Medium Chains (pending)</label><NumericInput allowDecimal={false} min={0} value={newL.mediumChains} onChange={v => setNewL(p => ({ ...p, mediumChains: parseInt(v)||0 }))} /></div>
                   </div>
                   <Button variant="outline" size="sm" onClick={addL}><Plus className="h-3.5 w-3.5" />Add Labourer</Button>
                 </div>
@@ -180,10 +219,10 @@ export default function SetupPage() {
                     <div className="space-y-1.5"><label className="block text-xs font-medium">Name</label><Input value={newV.name} placeholder="Vendor name" onChange={e => setNewV(p => ({ ...p, name: e.target.value }))} /></div>
                     <div className="space-y-1.5"><label className="block text-xs font-medium">Phone</label><Input type="tel" value={newV.phone} placeholder="Optional" onChange={e => setNewV(p => ({ ...p, phone: e.target.value }))} /></div>
                     <div className="space-y-1.5"><label className="block text-xs font-medium">Area</label><Input value={newV.area} placeholder="Optional" onChange={e => setNewV(p => ({ ...p, area: e.target.value }))} /></div>
-                    <div className="space-y-1.5"><label className="block text-xs font-medium">OT Rate (₹)</label><NumericInput step="0.01" value={newV.rateOt} onChange={v => setNewV(p => ({ ...p, rateOt: parseFloat(v)||0 }))} /></div>
-                    <div className="space-y-1.5"><label className="block text-xs font-medium">Medium Rate (₹)</label><NumericInput step="0.01" value={newV.rateMedium} onChange={v => setNewV(p => ({ ...p, rateMedium: parseFloat(v)||0 }))} /></div>
-                    <div className="space-y-1.5"><label className="block text-xs font-medium">OT Chains (pending)</label><NumericInput allowDecimal={false} value={newV.otChains} onChange={v => setNewV(p => ({ ...p, otChains: parseInt(v)||0 }))} /></div>
-                    <div className="space-y-1.5"><label className="block text-xs font-medium">Medium Chains (pending)</label><NumericInput allowDecimal={false} value={newV.mediumChains} onChange={v => setNewV(p => ({ ...p, mediumChains: parseInt(v)||0 }))} /></div>
+                    <div className="space-y-1.5"><label className="block text-xs font-medium">OT Rate (₹)</label><NumericInput step="0.01" min={0} value={newV.rateOt} onChange={v => setNewV(p => ({ ...p, rateOt: parseFloat(v)||0 }))} /></div>
+                    <div className="space-y-1.5"><label className="block text-xs font-medium">Medium Rate (₹)</label><NumericInput step="0.01" min={0} value={newV.rateMedium} onChange={v => setNewV(p => ({ ...p, rateMedium: parseFloat(v)||0 }))} /></div>
+                    <div className="space-y-1.5"><label className="block text-xs font-medium">OT Chains (pending)</label><NumericInput allowDecimal={false} min={0} value={newV.otChains} onChange={v => setNewV(p => ({ ...p, otChains: parseInt(v)||0 }))} /></div>
+                    <div className="space-y-1.5"><label className="block text-xs font-medium">Medium Chains (pending)</label><NumericInput allowDecimal={false} min={0} value={newV.mediumChains} onChange={v => setNewV(p => ({ ...p, mediumChains: parseInt(v)||0 }))} /></div>
                   </div>
                   <Button variant="outline" size="sm" onClick={addV}><Plus className="h-3.5 w-3.5" />Add Vendor</Button>
                 </div>
@@ -213,6 +252,8 @@ export default function SetupPage() {
                     ["Medium Kanni", `${data.openingInventory.kanniMediumKg} kg`],
                     ["OT Chains", data.openingInventory.otChains],
                     ["Medium Chains", data.openingInventory.mediumChains],
+                    ["Finished OT", data.openingInventory.finishingOtChains],
+                    ["Finished Medium", data.openingInventory.finishingMediumChains],
                   ]} />
                 </div>
                 {data.labourers.length > 0 && (

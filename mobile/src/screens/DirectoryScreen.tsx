@@ -1,0 +1,555 @@
+import React, { useCallback, useRef, useState } from "react";
+import { Keyboard, StyleSheet, Text, TextInput, View } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
+import { useLanguage } from "../context/LanguageContext";
+import { mobileApi } from "../lib/api";
+import { COLORS } from "../theme";
+import type { ChainTypeItem, Labourer, Shop, Supplier, Vendor } from "../types";
+import {
+  AppDialog,
+  Badge,
+  ChipSelector,
+  ConfirmDialog,
+  EmptyState,
+  ErrorBanner,
+  InputField,
+  PageTitleRow,
+  PrimaryButton,
+  RowActions,
+  ScreenContainer,
+  SectionCard,
+  SegmentedTabs,
+} from "../components/ui";
+
+type DirTab = "labourers" | "vendors" | "shops" | "suppliers";
+
+function buildRatesStrings(
+  chainTypes: ChainTypeItem[],
+  entity?: { rates?: Record<string, number>; rateOt?: string | number | null; rateMedium?: string | number | null }
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const ct of chainTypes) {
+    const val =
+      entity?.rates?.[ct.code] ??
+      (ct.code === "OT" ? entity?.rateOt : ct.code === "MEDIUM" ? entity?.rateMedium : undefined);
+    out[ct.code] = val != null ? String(val) : "";
+  }
+  return out;
+}
+
+function formatRatesSummary(
+  chainTypes: ChainTypeItem[],
+  entity: { rates?: Record<string, number>; rateOt?: string | number | null; rateMedium?: string | number | null },
+  emptyText: string
+): string {
+  const parts = chainTypes
+    .map((ct) => {
+      const val =
+        entity.rates?.[ct.code] ??
+        (ct.code === "OT" ? entity.rateOt : ct.code === "MEDIUM" ? entity.rateMedium : undefined);
+      return val != null ? `${ct.name} ₹${val}` : null;
+    })
+    .filter(Boolean);
+  return parts.length > 0 ? parts.join(" · ") : emptyText;
+}
+
+export function DirectoryScreen() {
+  const { t } = useLanguage();
+  const [tab, setTab] = useState<DirTab>("labourers");
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
+  const [showAdd, setShowAdd] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const [chainTypes, setChainTypes] = useState<ChainTypeItem[]>([]);
+  const [labourers, setLabourers] = useState<Labourer[]>([]);
+  const [vendors, setVendors] = useState<Vendor[]>([]);
+  const [shops, setShops] = useState<Shop[]>([]);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+
+  const [editId, setEditId] = useState<string | null>(null);
+  const [editKind, setEditKind] = useState<DirTab>("labourers");
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editError, setEditError] = useState("");
+
+  const [deleteDialog, setDeleteDialog] = useState<{
+    label: string;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+
+  const [fName, setFName] = useState("");
+  const [fPhone, setFPhone] = useState("");
+  const [fArea, setFArea] = useState("");
+  const [fVendorType, setFVendorType] = useState<"SUPPLIER" | "FINISHING">("SUPPLIER");
+  const [fRates, setFRates] = useState<Record<string, string>>({});
+
+  const phoneRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const areaRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+
+  const loadAll = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    try {
+      const [cts, l, v, sh, su] = await Promise.all([
+        mobileApi.listChainTypes(),
+        mobileApi.listLabourers(),
+        mobileApi.listVendors(),
+        mobileApi.listShops(),
+        mobileApi.listSuppliers(),
+      ]);
+      setChainTypes(cts);
+      setLabourers(l);
+      setVendors(v);
+      setShops(sh);
+      setSuppliers(su);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load directory");
+    } finally {
+      setRefreshing(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadAll(false);
+    }, [loadAll])
+  );
+
+  function resetForm() {
+    setFName("");
+    setFPhone("");
+    setFArea("");
+    setFVendorType("SUPPLIER");
+    setFRates({});
+    setEditId(null);
+  }
+
+  function switchTab(next: DirTab) {
+    setTab(next);
+    setShowAdd(false);
+    setError("");
+    resetForm();
+  }
+
+  async function handleSave(isEdit: boolean) {
+    Keyboard.dismiss();
+    if (isEdit) setEditError("");
+    else setError("");
+    setSaving(true);
+    const kind = isEdit ? editKind : tab;
+    try {
+      const rates: Record<string, number> = {};
+      for (const [code, val] of Object.entries(fRates)) {
+        if (val.trim() !== "") {
+          const num = parseFloat(val);
+          if (Number.isFinite(num) && num >= 0) rates[code] = num;
+        }
+      }
+
+      if (kind === "labourers") {
+        if (isEdit && editId) {
+          await mobileApi.updateLabourer(editId, { name: fName, phone: fPhone, rates });
+        } else {
+          await mobileApi.createLabourer({ name: fName, phone: fPhone, rates });
+        }
+      } else if (kind === "vendors") {
+        if (isEdit && editId) {
+          await mobileApi.updateVendor(editId, {
+            type: fVendorType,
+            name: fName,
+            phone: fPhone,
+            area: fArea,
+            rates,
+          });
+        } else {
+          await mobileApi.createVendor({
+            type: fVendorType,
+            name: fName,
+            phone: fPhone,
+            area: fArea,
+            rates,
+          });
+        }
+      } else if (kind === "shops") {
+        if (isEdit && editId) {
+          await mobileApi.updateShop(editId, { name: fName, phone: fPhone, area: fArea, rates });
+        } else {
+          await mobileApi.createShop({ name: fName, phone: fPhone, area: fArea, rates });
+        }
+      } else if (kind === "suppliers") {
+        if (isEdit && editId) {
+          await mobileApi.updateSupplier(editId, { name: fName, phone: fPhone, area: fArea });
+        } else {
+          await mobileApi.createSupplier({ name: fName, phone: fPhone, area: fArea });
+        }
+      }
+
+      if (isEdit) setEditModalOpen(false);
+      else setShowAdd(false);
+      resetForm();
+      await loadAll(false);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to save record";
+      if (isEdit) setEditError(msg);
+      else setError(msg);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function requestDelete(label: string, onConfirm: () => Promise<void>) {
+    setDeleteError("");
+    setDeleteDialog({ label, onConfirm });
+  }
+
+  async function executeDelete() {
+    if (!deleteDialog) return;
+    setDeleteError("");
+    setDeleting(true);
+    try {
+      await deleteDialog.onConfirm();
+      setDeleteDialog(null);
+      await loadAll(false);
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Delete failed");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  function openEditLabourer(item: Labourer) {
+    setEditError("");
+    setEditKind("labourers");
+    setEditId(item.id);
+    setFName(item.name);
+    setFPhone(item.phone || "");
+    setFRates(buildRatesStrings(chainTypes, item));
+    setEditModalOpen(true);
+  }
+
+  function openEditVendor(item: Vendor) {
+    setEditError("");
+    setEditKind("vendors");
+    setEditId(item.id);
+    setFVendorType(item.type);
+    setFName(item.name);
+    setFPhone(item.phone || "");
+    setFArea(item.area || "");
+    setFRates(buildRatesStrings(chainTypes, item));
+    setEditModalOpen(true);
+  }
+
+  function openEditShop(item: Shop) {
+    setEditError("");
+    setEditKind("shops");
+    setEditId(item.id);
+    setFName(item.name);
+    setFPhone(item.phone || "");
+    setFArea(item.area || "");
+    setFRates(buildRatesStrings(chainTypes, item));
+    setEditModalOpen(true);
+  }
+
+  function openEditSupplier(item: Supplier) {
+    setEditError("");
+    setEditKind("suppliers");
+    setEditId(item.id);
+    setFName(item.name);
+    setFPhone(item.phone || "");
+    setFArea(item.area || "");
+    setEditModalOpen(true);
+  }
+
+  const activeTypes = chainTypes.filter((c) => c.active);
+
+  function renderFields(kind: DirTab, isEdit: boolean) {
+    const showRates =
+      kind === "labourers" || kind === "shops" || (kind === "vendors" && fVendorType === "FINISHING");
+
+    return (
+      <>
+        {kind === "vendors" && !isEdit && (
+          <ChipSelector
+            label={t("vendorTypeLabel")}
+            options={[
+              { label: t("vendorSupplier"), value: "SUPPLIER" },
+              { label: t("vendorFinishing"), value: "FINISHING" },
+            ]}
+            value={fVendorType}
+            onChange={setFVendorType}
+          />
+        )}
+        <InputField
+          label={t("fullNameLabel")}
+          required
+          value={fName}
+          onChangeText={setFName}
+          placeholder={t("fullNamePlaceholder")}
+          returnKeyType="next"
+          blurOnSubmit={false}
+          onSubmitEditing={() => phoneRef.current?.focus()}
+        />
+        <InputField
+          ref={phoneRef}
+          label={t("phoneShortLabel")}
+          required={kind === "suppliers"}
+          value={fPhone}
+          onChangeText={setFPhone}
+          placeholder={kind === "suppliers" ? t("phoneShortLabel") : t("optional")}
+          keyboardType="phone-pad"
+          returnKeyType={kind !== "labourers" ? "next" : "done"}
+          blurOnSubmit={kind === "labourers"}
+          onSubmitEditing={() => {
+            if (kind !== "labourers") areaRef.current?.focus();
+          }}
+        />
+        {kind !== "labourers" && (
+          <InputField
+            ref={areaRef}
+            label={t("areaLabel")}
+            value={fArea}
+            onChangeText={setFArea}
+            placeholder={t("areaPlaceholder")}
+            returnKeyType={showRates && activeTypes.length > 0 ? "next" : "done"}
+          />
+        )}
+        {showRates &&
+          activeTypes.map((ct) => (
+            <InputField
+              key={ct.id}
+              label={`${ct.name} ${t("rateSuffix")}`}
+              value={fRates[ct.code] ?? ""}
+              onChangeText={(v) => setFRates((p) => ({ ...p, [ct.code]: v }))}
+              keyboardType="decimal-pad"
+              placeholder="0.00"
+            />
+          ))}
+      </>
+    );
+  }
+
+  const editTitle =
+    editKind === "labourers"
+      ? `${t("edit")} — ${t("labourerLabel")}`
+      : editKind === "vendors"
+      ? `${t("edit")} — ${fVendorType === "FINISHING" ? t("vendorFinishing") : t("vendorSupplier")}`
+      : editKind === "shops"
+      ? `${t("edit")} — ${t("shopLabel")}`
+      : `${t("edit")} — ${t("supplierLabel")}`;
+
+  return (
+    <ScreenContainer refreshing={refreshing} onRefresh={() => void loadAll(true)}>
+      <SegmentedTabs
+        tabs={[
+          { key: "labourers", label: t("tabDirLabour") },
+          { key: "vendors", label: t("tabDirVendors") },
+          { key: "shops", label: t("tabDirShops") },
+          { key: "suppliers", label: t("tabDirSuppliers") },
+        ]}
+        value={tab}
+        onChange={switchTab}
+      />
+
+      <PageTitleRow
+        title={
+          tab === "labourers"
+            ? t("statLabourers")
+            : tab === "vendors"
+            ? t("allVendorsTitle")
+            : tab === "shops"
+            ? t("tabDirShops")
+            : t("tabDirSuppliers")
+        }
+        action={
+          <PrimaryButton
+            title={showAdd ? t("cancel") : t("add")}
+            onPress={() => {
+              setError("");
+              resetForm();
+              setShowAdd((p) => !p);
+            }}
+            variant={showAdd ? "outline" : "gold"}
+            compact
+            icon={showAdd ? "close" : "add"}
+          />
+        }
+      />
+
+      <ErrorBanner message={error} />
+
+      {showAdd && (
+        <SectionCard title={`${t("add")} — ${tab === "labourers" ? t("labourerLabel") : tab === "vendors" ? t("tabDirVendors") : tab === "shops" ? t("shopLabel") : t("supplierLabel")}`}>
+          {renderFields(tab, false)}
+          <PrimaryButton title={t("save")} onPress={() => void handleSave(false)} loading={saving} />
+        </SectionCard>
+      )}
+
+      {tab === "labourers" && (
+        <SectionCard title={t("statLabourers")} subtitle={`${labourers.length} ${t("workersSuffix")}`}>
+          {labourers.length === 0 ? (
+            <EmptyState text={t("noLabourersYet")} />
+          ) : (
+            labourers.map((item, idx) => (
+              <View key={item.id} style={[styles.row, idx === labourers.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
+                <View style={{ flex: 1 }}>
+                  <View style={styles.rowTop}>
+                    <Text style={styles.rowTitle}>{item.name}</Text>
+                    <Badge label={item.active ? t("active") : t("inactive")} tone={item.active ? "emerald" : "muted"} />
+                  </View>
+                  <Text style={styles.rowSub}>
+                    {item.phone || t("noPhone")} · {formatRatesSummary(chainTypes, item, t("noRatesSet"))}
+                  </Text>
+                </View>
+                <RowActions
+                  onEdit={() => openEditLabourer(item)}
+                  onDelete={() => requestDelete(item.name, () => mobileApi.deleteLabourer(item.id).then(() => undefined))}
+                />
+              </View>
+            ))
+          )}
+        </SectionCard>
+      )}
+
+      {tab === "vendors" && (
+        <SectionCard title={t("tabDirVendors")} subtitle={`${vendors.length} ${t("recordsSuffix")}`}>
+          {vendors.length === 0 ? (
+            <EmptyState text={t("noVendorsYet")} />
+          ) : (
+            vendors.map((item, idx) => (
+              <View key={`${item.type}-${item.id}`} style={[styles.row, idx === vendors.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
+                <View style={{ flex: 1 }}>
+                  <View style={styles.rowTop}>
+                    <Text style={styles.rowTitle}>{item.name}</Text>
+                    <Badge label={item.type === "FINISHING" ? t("tabFinishing") : t("vendorSupplier")} tone={item.type === "FINISHING" ? "violet" : "blue"} />
+                  </View>
+                  <Text style={styles.rowSub}>
+                    {item.phone || t("noPhone")}
+                    {item.area ? ` · ${item.area}` : ""}
+                    {item.type === "FINISHING" ? ` · ${formatRatesSummary(chainTypes, item, t("noRatesSet"))}` : ""}
+                  </Text>
+                </View>
+                <RowActions
+                  onEdit={() => openEditVendor(item)}
+                  onDelete={() => requestDelete(item.name, () => mobileApi.deleteVendor(item.id, item.type).then(() => undefined))}
+                />
+              </View>
+            ))
+          )}
+        </SectionCard>
+      )}
+
+      {tab === "shops" && (
+        <SectionCard title={t("tabDirShops")} subtitle={`${shops.length} ${t("outletsSuffix")}`}>
+          {shops.length === 0 ? (
+            <EmptyState text={t("noShopsYet")} />
+          ) : (
+            shops.map((item, idx) => (
+              <View key={item.id} style={[styles.row, idx === shops.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
+                <View style={{ flex: 1 }}>
+                  <View style={styles.rowTop}>
+                    <Text style={styles.rowTitle}>{item.name}</Text>
+                    <Badge label={item.active ? t("active") : t("inactive")} tone={item.active ? "emerald" : "muted"} />
+                  </View>
+                  <Text style={styles.rowSub}>
+                    {item.phone || t("noPhone")}
+                    {item.area ? ` · ${item.area}` : ""} · {formatRatesSummary(chainTypes, item, t("noRatesSet"))}
+                  </Text>
+                </View>
+                <RowActions
+                  onEdit={() => openEditShop(item)}
+                  onDelete={() => requestDelete(item.name, () => mobileApi.deleteShop(item.id).then(() => undefined))}
+                />
+              </View>
+            ))
+          )}
+        </SectionCard>
+      )}
+
+      {tab === "suppliers" && (
+        <SectionCard title={t("tabDirSuppliers")} subtitle={`${suppliers.length} ${t("suppliersCountSuffix")}`}>
+          {suppliers.length === 0 ? (
+            <EmptyState text={t("noSuppliersYet")} />
+          ) : (
+            suppliers.map((item, idx) => (
+              <View key={item.id} style={[styles.row, idx === suppliers.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowTitle}>{item.name}</Text>
+                  <Text style={styles.rowSub}>
+                    {item.phone || "-"}
+                    {item.area ? ` · ${item.area}` : ""}
+                  </Text>
+                </View>
+                <RowActions
+                  onEdit={() => openEditSupplier(item)}
+                  onDelete={() => requestDelete(item.name, () => mobileApi.deleteSupplier(item.id).then(() => undefined))}
+                />
+              </View>
+            ))
+          )}
+        </SectionCard>
+      )}
+
+      {/* Branded Edit Dialog */}
+      <AppDialog
+        open={editModalOpen}
+        onClose={() => {
+          Keyboard.dismiss();
+          setEditModalOpen(false);
+        }}
+        title={editTitle}
+        subtitle={t("updateDetailsSub")}
+        footer={
+          <View style={styles.dialogFooter}>
+            <View style={{ flex: 1 }}>
+              <PrimaryButton
+                title={t("cancel")}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setEditModalOpen(false);
+                }}
+                variant="outline"
+                compact
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <PrimaryButton title={t("saveChanges")} onPress={() => void handleSave(true)} loading={saving} compact />
+            </View>
+          </View>
+        }
+      >
+        <ErrorBanner message={editError} />
+        {renderFields(editKind, true)}
+      </AppDialog>
+
+      {/* Branded Delete Confirmation Dialog */}
+      <ConfirmDialog
+        open={deleteDialog !== null}
+        onClose={() => setDeleteDialog(null)}
+        onConfirm={() => void executeDelete()}
+        title={t("deleteRecordTitle")}
+        description={t("cannotUndo")}
+        message={`${t("delete")} "${deleteDialog?.label || ""}"?`}
+        confirmLabel={t("delete")}
+        loading={deleting}
+        error={deleteError}
+      />
+    </ScreenContainer>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    gap: 8,
+  },
+  rowTop: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 3 },
+  rowTitle: { fontSize: 14, fontWeight: "700", color: COLORS.navy },
+  rowSub: { fontSize: 12, color: COLORS.textMuted },
+  dialogFooter: { flexDirection: "row", gap: 10, marginTop: 4 },
+});

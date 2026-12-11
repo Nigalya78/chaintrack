@@ -1,0 +1,288 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import Constants from "expo-constants";
+import * as SecureStore from "expo-secure-store";
+import type {
+  Adjustment,
+  AuthResponse,
+  ChainTypeItem,
+  DashboardStats,
+  FinishingTransaction,
+  FinishingVendor,
+  InventoryItem,
+  Labourer,
+  LabourTransaction,
+  OpeningBalance,
+  ProfileResponse,
+  Purchase,
+  Sale,
+  Shop,
+  Supplier,
+  TypeBalance,
+  Vendor,
+} from "../types";
+
+const TOKEN_KEY = "chaintrack_auth_token";
+const API_URL_KEY = "chaintrack_api_url";
+
+function detectDefaultApiUrl(): string {
+  const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+  if (envUrl) return envUrl.replace(/\/+$/, "");
+
+  const hostUri =
+    Constants.expoConfig?.hostUri ??
+    (Constants as unknown as { manifest2?: { extra?: { expoGo?: { debuggerHost?: string } } } })
+      .manifest2?.extra?.expoGo?.debuggerHost;
+
+  if (hostUri) {
+    const host = hostUri.split(":")[0];
+    if (host) return `http://${host}:3000`;
+  }
+
+  return "http://localhost:3000";
+}
+
+let cachedBaseUrl: string | null = null;
+let cachedToken: string | null = null;
+let unauthorizedHandler: (() => void) | null = null;
+
+export function setOnUnauthorized(handler: (() => void) | null) {
+  unauthorizedHandler = handler;
+}
+
+export async function getApiBaseUrl(): Promise<string> {
+  if (cachedBaseUrl) return cachedBaseUrl;
+  const saved = await AsyncStorage.getItem(API_URL_KEY);
+  cachedBaseUrl = (saved?.trim() || detectDefaultApiUrl()).replace(/\/+$/, "");
+  return cachedBaseUrl;
+}
+
+export async function setApiBaseUrl(url: string): Promise<string> {
+  const cleaned = url.trim().replace(/\/+$/, "");
+  if (!cleaned) {
+    await AsyncStorage.removeItem(API_URL_KEY);
+    cachedBaseUrl = detectDefaultApiUrl();
+  } else {
+    await AsyncStorage.setItem(API_URL_KEY, cleaned);
+    cachedBaseUrl = cleaned;
+  }
+  return cachedBaseUrl;
+}
+
+export async function getStoredToken(): Promise<string | null> {
+  if (cachedToken) return cachedToken;
+  try {
+    cachedToken = await SecureStore.getItemAsync(TOKEN_KEY);
+  } catch {
+    cachedToken = await AsyncStorage.getItem(TOKEN_KEY);
+  }
+  return cachedToken;
+}
+
+export async function setStoredToken(token: string | null): Promise<void> {
+  cachedToken = token;
+  try {
+    if (token) await SecureStore.setItemAsync(TOKEN_KEY, token);
+    else await SecureStore.deleteItemAsync(TOKEN_KEY);
+  } catch {
+    if (token) await AsyncStorage.setItem(TOKEN_KEY, token);
+    else await AsyncStorage.removeItem(TOKEN_KEY);
+  }
+}
+
+async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const baseUrl = await getApiBaseUrl();
+  const token = await getStoredToken();
+
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(options?.headers as Record<string, string> | undefined),
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new Error(`Cannot reach server (${baseUrl}). Make sure backend is running or update Server URL.`);
+  }
+
+  const text = await res.text();
+  let json: Record<string, unknown> | null = null;
+  try {
+    json = text ? (JSON.parse(text) as Record<string, unknown>) : null;
+  } catch {
+    json = null;
+  }
+
+  if (!res.ok) {
+    if (res.status === 401 && unauthorizedHandler && !path.startsWith("/api/mobile/")) {
+      unauthorizedHandler();
+    }
+    const errMsg =
+      (typeof json?.error === "string" && json.error) ||
+      (typeof json?.message === "string" && json.message) ||
+      `Request failed (${res.status})`;
+    throw new Error(errMsg);
+  }
+
+  return json as T;
+}
+
+export const mobileApi = {
+  login: (body: { email: string; password: string }) =>
+    request<AuthResponse>("/api/mobile/login", { method: "POST", body: JSON.stringify(body) }),
+  register: (body: {
+    businessName: string;
+    ownerName: string;
+    email: string;
+    phone: string;
+    password: string;
+    confirmPassword: string;
+  }) => request<AuthResponse>("/api/mobile/register", { method: "POST", body: JSON.stringify(body) }),
+  forgotPassword: (body: { email: string; newPassword: string }) =>
+    request<{ success: boolean }>("/api/forgot-password", { method: "POST", body: JSON.stringify(body) }),
+
+  completeSetup: (body: Record<string, unknown>) =>
+    request<{ success: boolean }>("/api/setup", { method: "POST", body: JSON.stringify(body) }),
+
+  listChainTypes: () => request<ChainTypeItem[]>("/api/chain-types"),
+  createChainType: (body: { name: string; chainsPerKg: number }) =>
+    request<ChainTypeItem>("/api/chain-types", { method: "POST", body: JSON.stringify(body) }),
+  updateChainType: (id: string, body: { name?: string; chainsPerKg?: number; active?: boolean }) =>
+    request<ChainTypeItem>(`/api/chain-types/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  deleteChainType: (id: string) =>
+    request<{ success: boolean }>(`/api/chain-types/${id}`, { method: "DELETE" }),
+
+  getDashboard: () => request<DashboardStats>("/api/dashboard"),
+  getInventory: () => request<InventoryItem[]>("/api/inventory"),
+  getOpeningBalance: () => request<OpeningBalance>("/api/opening-balance"),
+  updateOpeningBalance: (body: { balances: Record<string, TypeBalance> } | Record<string, number>) =>
+    request<OpeningBalance>("/api/opening-balance", { method: "PUT", body: JSON.stringify(body) }),
+
+  listAdjustments: () => request<Adjustment[]>("/api/adjustments"),
+  createAdjustment: (body: {
+    inventoryType: string;
+    adjustmentType: "ADD" | "REMOVE";
+    quantity: number;
+    reason: string;
+    adjustmentDate: string;
+  }) => request("/api/adjustments", { method: "POST", body: JSON.stringify(body) }),
+
+  listPurchases: () => request<Purchase[]>("/api/purchases"),
+  createPurchase: (body: {
+    supplierId: string;
+    chainType: string;
+    kilograms: number;
+    pricePerKg: number;
+    purchaseDate: string;
+  }) => request("/api/purchases", { method: "POST", body: JSON.stringify(body) }),
+
+  listLabourTransactions: () => request<LabourTransaction[]>("/api/labour-transactions"),
+  createLabourTransaction: (body: {
+    labourerId: string;
+    chainType: string;
+    chainsGiven: number;
+    chainsReceived: number;
+    transactionDate: string;
+    notes?: string | null;
+  }) => request("/api/labour-transactions", { method: "POST", body: JSON.stringify(body) }),
+
+  listFinishingTransactions: () => request<FinishingTransaction[]>("/api/finishing-transactions"),
+  createFinishingTransaction: (body: {
+    vendorId: string;
+    chainType: string;
+    chainsGiven: number;
+    finishedChainsReceived: number;
+    ratePerPiece?: number | null;
+    transactionDate: string;
+    notes?: string | null;
+  }) => request("/api/finishing-transactions", { method: "POST", body: JSON.stringify(body) }),
+
+  listSales: () => request<Sale[]>("/api/sales"),
+  createSale: (body: {
+    shopId: string;
+    chainType: string;
+    chainCount: number;
+    pricePerChain: number;
+    saleDate: string;
+  }) => request("/api/sales", { method: "POST", body: JSON.stringify(body) }),
+
+  listLabourers: () => request<Labourer[]>("/api/labourers"),
+  createLabourer: (body: { name: string; phone?: string; rates?: Record<string, number> }) =>
+    request<Labourer>("/api/labourers", { method: "POST", body: JSON.stringify(body) }),
+  updateLabourer: (id: string, body: { name: string; phone?: string; rates?: Record<string, number> }) =>
+    request<Labourer>(`/api/labourers/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  deleteLabourer: (id: string) =>
+    request<{ success: boolean }>(`/api/labourers/${id}`, { method: "DELETE" }),
+
+  listFinishingVendors: () => request<FinishingVendor[]>("/api/finishing-vendors"),
+  listVendors: () => request<Vendor[]>("/api/vendors"),
+  createVendor: (body: {
+    type: "SUPPLIER" | "FINISHING";
+    name: string;
+    phone?: string;
+    area?: string;
+    rates?: Record<string, number>;
+  }) => request("/api/vendors", { method: "POST", body: JSON.stringify(body) }),
+  updateVendor: (
+    id: string,
+    body: {
+      type: "SUPPLIER" | "FINISHING";
+      name: string;
+      phone?: string;
+      area?: string;
+      rates?: Record<string, number>;
+    }
+  ) => request(`/api/vendors/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  deleteVendor: (id: string, type: "SUPPLIER" | "FINISHING") =>
+    request<{ success: boolean }>(`/api/vendors/${id}?type=${type}`, { method: "DELETE" }),
+
+  listShops: () => request<Shop[]>("/api/shops"),
+  createShop: (body: { name: string; phone?: string; area?: string; rates?: Record<string, number> }) =>
+    request<Shop>("/api/shops", { method: "POST", body: JSON.stringify(body) }),
+  updateShop: (id: string, body: { name: string; phone?: string; area?: string; rates?: Record<string, number> }) =>
+    request<Shop>(`/api/shops/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  deleteShop: (id: string) =>
+    request<{ success: boolean }>(`/api/shops/${id}`, { method: "DELETE" }),
+
+  listSuppliers: () => request<Supplier[]>("/api/suppliers"),
+  createSupplier: (body: { name: string; phone: string; area?: string }) =>
+    request<Supplier>("/api/suppliers", { method: "POST", body: JSON.stringify(body) }),
+  updateSupplier: (id: string, body: { name: string; phone: string; area?: string }) =>
+    request<Supplier>(`/api/suppliers/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  deleteSupplier: (id: string) =>
+    request<{ success: boolean }>(`/api/suppliers/${id}`, { method: "DELETE" }),
+
+  getProfile: () => request<ProfileResponse>("/api/profile"),
+  updateProfile: (body: {
+    business: { name: string; ownerName: string; phone: string; logo?: string; address?: string };
+  }) => request<{ success: boolean; business: ProfileResponse["business"] }>("/api/profile", {
+    method: "PUT",
+    body: JSON.stringify(body),
+  }),
+
+  uploadImage: async (uri: string, mimeType = "image/jpeg"): Promise<{ url: string }> => {
+    const baseUrl = await getApiBaseUrl();
+    const token = await getStoredToken();
+    const formData = new FormData();
+    formData.append("file", {
+      uri,
+      name: "logo.jpg",
+      type: mimeType,
+    } as unknown as Blob);
+
+    const res = await fetch(`${baseUrl}/api/upload`, {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      body: formData,
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(data?.error || "Upload failed");
+    return data as { url: string };
+  },
+};

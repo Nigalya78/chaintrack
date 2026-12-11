@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
+import { signIn } from "next-auth/react"
 import Link from "next/link"
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
@@ -9,7 +9,6 @@ import { PasswordInput } from "@/components/ui/PasswordInput"
 import { registerSchema, type RegisterInput } from "@/lib/validations"
 
 export default function RegisterPage() {
-  const router = useRouter()
   const [formData, setFormData] = useState<RegisterInput>({
     businessName: "", ownerName: "", email: "", phone: "", password: "", confirmPassword: "",
   })
@@ -26,36 +25,63 @@ export default function RegisterPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    setIsLoading(true); setErrors({}); setGlobalError("")
+    setIsLoading(true)
+    setErrors({})
+    setGlobalError("")
     try {
-      const validated = registerSchema.parse(formData)
-      const res = await fetch("/api/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(validated) })
-      if (!res.ok) throw new Error(await res.text())
-      const result = await res.json()
-      localStorage.setItem("setupUserId", result.userId)
-      localStorage.setItem("setupBusinessId", result.businessId)
-      localStorage.setItem("fromRegistration", "true")
-      router.push("/setup")
-    } catch (error) {
-      if (error instanceof Error && error.name === "ZodError") {
-        const ze = error as any
+      const parsed = registerSchema.safeParse(formData)
+      if (!parsed.success) {
         const fieldErrors: Partial<Record<keyof RegisterInput, string>> = {}
-        ze.errors?.forEach((err: any) => { fieldErrors[err.path[0] as keyof RegisterInput] = err.message })
+        for (const issue of parsed.error.issues) {
+          const field = issue.path[0] as keyof RegisterInput
+          if (field && !fieldErrors[field]) fieldErrors[field] = issue.message
+        }
         setErrors(fieldErrors)
-      } else {
-        setGlobalError(error instanceof Error ? error.message : "Registration failed.")
+        setIsLoading(false)
+        return
       }
-    } finally { setIsLoading(false) }
+
+      const res = await fetch("/api/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed.data),
+      })
+
+      const data = await res.json().catch(() => null)
+      if (!res.ok) {
+        setGlobalError(data?.error || "Registration failed.")
+        setIsLoading(false)
+        return
+      }
+
+      // Sign in immediately so the user has an authenticated session for /setup
+      const signInResult = await signIn("credentials", {
+        email: parsed.data.email.trim().toLowerCase(),
+        password: parsed.data.password,
+        redirect: false,
+      })
+
+      localStorage.setItem("fromRegistration", "true")
+      if (signInResult?.ok && !signInResult?.error) {
+        window.location.href = "/setup"
+      } else {
+        window.location.href = "/login"
+      }
+    } catch (error) {
+      setGlobalError(error instanceof Error ? error.message : "Registration failed.")
+      setIsLoading(false)
+    }
   }
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-[hsl(var(--background))] px-4 py-8">
       <div className="w-full max-w-sm space-y-6">
 
-        {/* Logo */}
-        <div className="flex justify-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="ChainTrack" className="h-20 w-auto max-w-[160px] object-contain" />
+        {/* Brand heading */}
+        <div className="text-center">
+          <h1 className="text-2xl font-bold tracking-tight text-[hsl(214,32%,17%)]">
+            Chain<span className="text-[#C9922A]">Track</span>
+          </h1>
         </div>
 
         {/* Card */}

@@ -24,12 +24,24 @@ export default function LoginPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setIsLoading(true)
+    setErrors({})
     setGlobalError("")
     try {
-      const validated = loginSchema.parse(formData)
+      const parsed = loginSchema.safeParse(formData)
+      if (!parsed.success) {
+        const fieldErrors: Partial<Record<keyof LoginInput, string>> = {}
+        for (const issue of parsed.error.issues) {
+          const field = issue.path[0] as keyof LoginInput
+          if (field && !fieldErrors[field]) fieldErrors[field] = issue.message
+        }
+        setErrors(fieldErrors)
+        setIsLoading(false)
+        return
+      }
+
       const result = await signIn("credentials", {
-        email: validated.email,
-        password: validated.password,
+        email: parsed.data.email.trim().toLowerCase(),
+        password: parsed.data.password,
         redirect: false,
       })
       if (result?.error || !result?.ok) {
@@ -37,6 +49,7 @@ export default function LoginPage() {
         setIsLoading(false)
         return
       }
+      localStorage.removeItem("businessName")
       window.location.href = "/dashboard"
     } catch (err) {
       console.error("Login error:", err)
@@ -49,14 +62,11 @@ export default function LoginPage() {
     <div className="min-h-screen flex flex-col items-center justify-center bg-[hsl(var(--background))] px-4 py-8">
       <div className="w-full max-w-sm space-y-6">
 
-        {/* Logo — constrained for all screen sizes */}
-        <div className="flex justify-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/logo.png"
-            alt="ChainTrack"
-            className="h-20 sm:h-28 w-auto max-w-[180px] object-contain"
-          />
+        {/* Brand heading */}
+        <div className="text-center">
+          <h1 className="text-2xl font-bold tracking-tight text-[hsl(214,32%,17%)]">
+            Chain<span className="text-[#C9922A]">Track</span>
+          </h1>
         </div>
 
         {/* Card */}

@@ -5,39 +5,88 @@ import { useSession } from "next-auth/react"
 import { Card } from "@/components/ui/Card"
 import { DataTable } from "@/components/ui/DataTable"
 import { Button } from "@/components/ui/Button"
-import { Input } from "@/components/ui/Input"
 import { PageHeader } from "@/components/ui/PageHeader"
 import { NumericInput } from "@/components/ui/NumericInput"
 import { S } from "@/lib/form-styles"
 import { Plus, X } from "lucide-react"
 
-type Shop = { id: string; name: string }
-type Sale = { id: string; shopName: string; chainType: string; chainCount: number; pricePerChain: number | null; totalAmount: number | null; saleDate: string }
+type ChainTypeItem = { id: string; code: string; name: string; chainsPerKg: number; active: boolean }
+type Shop = { id: string; name: string; rateOt: number | string | null; rateMedium: number | string | null; rates?: Record<string, number> }
+type Sale = { id: string; shopName: string; chainType: string; chainCount: number; pricePerChain: number | string; totalAmount: number | string; saleDate: string }
+
+function getRate(s: Shop | undefined, code: string): number | null {
+  if (!s) return null
+  if (s.rates && s.rates[code] !== undefined) return Number(s.rates[code])
+  if (code === "OT" && s.rateOt != null) return Number(s.rateOt)
+  if (code === "MEDIUM" && s.rateMedium != null) return Number(s.rateMedium)
+  return null
+}
 
 export default function SalesPage() {
   const { data: session } = useSession()
+  const [chainTypes, setChainTypes] = useState<ChainTypeItem[]>([])
   const [shops, setShops] = useState<Shop[]>([])
   const [sales, setSales] = useState<Sale[]>([])
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
-  const [f, setF] = useState({ shopId: "", chainType: "OT", chainCount: "", pricePerChain: "", saleDate: new Date().toISOString().slice(0, 10), notes: "" })
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState("")
+  const [f, setF] = useState({ shopId: "", chainType: "OT", chainCount: "", pricePerChain: "", saleDate: new Date().toISOString().slice(0, 10) })
 
+  const activeTypes = chainTypes.filter(c => c.active)
+  const typeNameMap = new Map(chainTypes.map(c => [c.code, c.name]))
   const totalPrev = f.chainCount && f.pricePerChain ? (parseFloat(f.chainCount) * parseFloat(f.pricePerChain)).toFixed(2) : null
 
   useEffect(() => { if (session?.user) load() }, [session])
 
   async function load() {
-    const [sh, sa] = await Promise.all([fetch("/api/shops"), fetch("/api/sales")])
+    const [ct, sh, sa] = await Promise.all([fetch("/api/chain-types"), fetch("/api/shops"), fetch("/api/sales")])
+    if (ct.ok) {
+      const cts: ChainTypeItem[] = await ct.json()
+      setChainTypes(cts)
+      const first = cts.find(c => c.active)?.code || cts[0]?.code
+      if (first) setF(prev => cts.some(c => c.code === prev.chainType) ? prev : { ...prev, chainType: first })
+    }
     if (sh.ok) setShops(await sh.json())
     if (sa.ok) setSales(await sa.json())
     setLoading(false)
   }
 
+  function handleShopOrTypeChange(shopId: string, chainType: string) {
+    const s = shops.find(item => item.id === shopId)
+    const rate = getRate(s, chainType)
+    setF(p => ({ ...p, shopId, chainType, pricePerChain: rate != null ? String(rate) : p.pricePerChain }))
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    const res = await fetch("/api/sales", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ shopId: f.shopId, chainType: f.chainType, chainCount: parseInt(f.chainCount), pricePerChain: f.pricePerChain ? parseFloat(f.pricePerChain) : null, saleDate: f.saleDate, notes: f.notes || null }) })
-    if (res.ok) { setShowForm(false); setF({ shopId: "", chainType: "OT", chainCount: "", pricePerChain: "", saleDate: new Date().toISOString().slice(0, 10), notes: "" }); load() }
+    setError("")
+    setSubmitting(true)
+    try {
+      const res = await fetch("/api/sales", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          shopId: f.shopId,
+          chainType: f.chainType,
+          chainCount: parseInt(f.chainCount),
+          pricePerChain: parseFloat(f.pricePerChain),
+          saleDate: f.saleDate,
+        }),
+      })
+      const d = await res.json().catch(() => null)
+      if (!res.ok) {
+        setError(d?.error || "Failed to save sale")
+      } else {
+        setShowForm(false)
+        setF(prev => ({ shopId: "", chainType: prev.chainType, chainCount: "", pricePerChain: "", saleDate: new Date().toISOString().slice(0, 10) }))
+        await load()
+      }
+    } catch {
+      setError("Failed to save sale")
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   if (loading) return <div className="p-6 text-sm text-[hsl(var(--foreground-muted))] animate-pulse">Loading…</div>
@@ -45,47 +94,43 @@ export default function SalesPage() {
   return (
     <div>
       <PageHeader title="Sales" subtitle="Chain sales to shops"
-        action={<Button variant="gold" size="sm" onClick={() => setShowForm(!showForm)}>
+        action={<Button variant="gold" size="sm" onClick={() => { setError(""); setShowForm(!showForm) }}>
           {showForm ? <><X className="h-4 w-4"/>Cancel</> : <><Plus className="h-4 w-4"/>Add</>}
         </Button>} />
 
       {showForm && (
         <Card title="New Sale" className="mb-4">
           <form onSubmit={submit} className="space-y-4">
+            {error && <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{error}</div>}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium">Shop<span className="text-destructive ml-0.5">*</span></label>
-                <select required value={f.shopId} onChange={e => setF(p => ({ ...p, shopId: e.target.value }))} className={S.select}>
+                <select required value={f.shopId} onChange={e => handleShopOrTypeChange(e.target.value, f.chainType)} className={S.select}>
                   <option value="">Select shop</option>
                   {shops.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium">Chain Type</label>
-                <select value={f.chainType} onChange={e => setF(p => ({ ...p, chainType: e.target.value }))} className={S.select}>
-                  <option value="OT">OT</option>
-                  <option value="MEDIUM">Medium</option>
+                <select value={f.chainType} onChange={e => handleShopOrTypeChange(f.shopId, e.target.value)} className={S.select}>
+                  {activeTypes.map(ct => <option key={ct.id} value={ct.code}>{ct.name}</option>)}
                 </select>
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium">Chains Sold<span className="text-destructive ml-0.5">*</span></label>
-                <NumericInput allowDecimal={false} required value={f.chainCount} onChange={v => setF(p => ({ ...p, chainCount: v }))} placeholder="Number of chains" />
+                <NumericInput allowDecimal={false} required min={1} value={f.chainCount} onChange={v => setF(p => ({ ...p, chainCount: v }))} placeholder="Number of chains" />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium">Rate/Chain (₹)</label>
-                <NumericInput step="0.01" value={f.pricePerChain} onChange={v => setF(p => ({ ...p, pricePerChain: v }))} placeholder="Price per chain" />
+                <label className="block text-sm font-medium">Rate/Chain (₹)<span className="text-destructive ml-0.5">*</span></label>
+                <NumericInput step="0.01" required min={0} value={f.pricePerChain} onChange={v => setF(p => ({ ...p, pricePerChain: v }))} placeholder="Price per chain" />
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium">Date<span className="text-destructive ml-0.5">*</span></label>
                 <input type="date" required value={f.saleDate} onChange={e => setF(p => ({ ...p, saleDate: e.target.value }))} className={S.date} />
               </div>
-              <div className="space-y-1.5">
-                <label className="block text-sm font-medium">Notes</label>
-                <Input value={f.notes} onChange={e => setF(p => ({ ...p, notes: e.target.value }))} placeholder="Optional" />
-              </div>
             </div>
             {totalPrev && <div className={S.infoBanner}><span className="font-semibold">Total: ₹{totalPrev}</span><span className="opacity-70 ml-2 text-xs">({f.chainCount} × ₹{f.pricePerChain})</span></div>}
-            <Button type="submit" variant="gold" size="sm">Save Sale</Button>
+            <Button type="submit" variant="gold" size="sm" disabled={submitting}>{submitting ? "Saving…" : "Save Sale"}</Button>
           </form>
         </Card>
       )}
@@ -93,7 +138,7 @@ export default function SalesPage() {
       <Card title="Sales History" subtitle={`${sales.length} records`}>
         <DataTable
           columns={["Date", "Shop", "Type", "Chains", "Rate", "Total"]}
-          rows={sales.map(s => [s.saleDate, s.shopName, s.chainType, s.chainCount, s.pricePerChain ? `₹${Number(s.pricePerChain).toFixed(2)}` : "-", s.totalAmount ? `₹${Number(s.totalAmount).toLocaleString()}` : "-"])}
+          rows={sales.map(s => [s.saleDate, s.shopName, typeNameMap.get(s.chainType) || s.chainType, s.chainCount, s.pricePerChain != null ? `₹${Number(s.pricePerChain).toFixed(2)}` : "-", s.totalAmount != null ? `₹${Number(s.totalAmount).toLocaleString()}` : "-"])}
         />
       </Card>
     </div>

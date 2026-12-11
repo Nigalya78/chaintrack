@@ -1,64 +1,94 @@
-import { NextResponse } from "next/server";
-import { ensureSchema, query } from "@/lib/db";
+export const dynamic = "force-dynamic"
 
-type SupplierRow = {
-  id: number;
-  name: string;
-  phone: string;
-  area: string | null;
-};
+import { NextResponse } from "next/server"
+import { prisma } from "@/lib/prisma"
+import { getAuthUserId } from "@/lib/mobile-auth"
 
 export async function PUT(
   request: Request,
-  { params }: { params: { id: string } },
+  { params }: { params: { id: string } }
 ) {
   try {
-    await ensureSchema();
+    const userId = await getAuthUserId(request)
 
-    const id = Number(params.id);
-    if (!Number.isFinite(id)) {
-      return NextResponse.json({ message: "Invalid supplier id" }, { status: 400 });
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    const body = (await request.json()) as {
-      name?: string;
-      phone?: string;
-      area?: string;
-    };
+    const business = await prisma.business.findUnique({
+      where: { userId },
+    })
 
-    const name = body.name?.trim();
-    const phone = body.phone?.trim();
-    const area = body.area?.trim() || null;
+    if (!business) {
+      return NextResponse.json({ error: "Business not found" }, { status: 404 })
+    }
+
+    const body = await request.json()
+    const { id } = params
+    const name = typeof body?.name === "string" ? body.name.trim() : ""
+    const phone = typeof body?.phone === "string" ? body.phone.trim() : ""
 
     if (!name || !phone) {
-      return NextResponse.json({ message: "Name and phone are required" }, { status: 400 });
+      return NextResponse.json({ error: "Name and phone are required" }, { status: 400 })
     }
 
-    const rows = await query<SupplierRow>(
-      `
-      UPDATE suppliers
-      SET name = $1, phone = $2, area = $3
-      WHERE id = $4
-      RETURNING id, name, phone, area
-      `,
-      [name, phone, area, id],
-    );
+    const existing = await prisma.supplier.findFirst({
+      where: { id, businessId: business.id },
+    })
 
-    if (!rows[0]) {
-      return NextResponse.json({ message: "Supplier not found" }, { status: 404 });
+    if (!existing) {
+      return NextResponse.json({ error: "Supplier not found" }, { status: 404 })
     }
 
-    return NextResponse.json(rows[0], { status: 200 });
+    const updated = await prisma.supplier.update({
+      where: { id },
+      data: {
+        name,
+        phone,
+        area: typeof body.area === "string" && body.area.trim() ? body.area.trim() : null,
+      },
+    })
+
+    return NextResponse.json(updated)
   } catch (error) {
-    if (
-      error instanceof Error &&
-      (error.message.toLowerCase().includes("duplicate") ||
-        error.message.toLowerCase().includes("unique"))
-    ) {
-      return NextResponse.json({ message: "Phone number already exists" }, { status: 400 });
+    console.error("Supplier update error:", error)
+    return NextResponse.json({ error: "Failed to update supplier" }, { status: 500 })
+  }
+}
+
+export async function DELETE(
+  request: Request,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const userId = await getAuthUserId(request)
+
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    const message = error instanceof Error ? error.message : "Failed to update supplier";
-    return NextResponse.json({ message }, { status: 500 });
+    const business = await prisma.business.findUnique({
+      where: { userId },
+    })
+
+    if (!business) {
+      return NextResponse.json({ error: "Business not found" }, { status: 404 })
+    }
+
+    const { id } = params
+
+    const existing = await prisma.supplier.findFirst({
+      where: { id, businessId: business.id },
+    })
+
+    if (!existing) {
+      return NextResponse.json({ error: "Supplier not found" }, { status: 404 })
+    }
+
+    await prisma.supplier.delete({ where: { id } })
+    return NextResponse.json({ success: true })
+  } catch (error) {
+    console.error("Supplier delete error:", error)
+    return NextResponse.json({ error: "Failed to delete supplier" }, { status: 500 })
   }
 }

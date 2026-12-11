@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "ChainTrack",
+    "slug": "chaintrack",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#1E2A3A"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.chaintrack.app"
+    },
+    "android": {
+      "package": "com.chaintrack.app",
+      "softwareKeyboardLayoutMode": "resize",
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-secure-store"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "9369fda0-fefa-4fe8-a1de-79843686e96b"
+      }
+    }
+  }
+}

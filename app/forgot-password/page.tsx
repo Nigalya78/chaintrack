@@ -34,10 +34,11 @@ export default function ForgotPasswordPage() {
     <div className="min-h-screen flex flex-col items-center justify-center bg-[hsl(var(--background))] px-4 py-8">
       <div className="w-full max-w-sm space-y-6">
 
-        {/* Logo */}
-        <div className="flex justify-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="ChainTrack" className="h-20 w-auto max-w-[160px] object-contain" />
+        {/* Brand heading */}
+        <div className="text-center">
+          <h1 className="text-2xl font-bold tracking-tight text-[hsl(214,32%,17%)]">
+            Chain<span className="text-[#C9922A]">Track</span>
+          </h1>
         </div>
 
         <div className="bg-white rounded-2xl border border-border shadow-[var(--shadow-lg)] overflow-hidden">

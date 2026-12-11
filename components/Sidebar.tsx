@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import {
   LayoutDashboard, Users, ShoppingCart, Hammer,
   Sparkles, DollarSign, LogOut, User, Package,
-  SlidersHorizontal, Store, Truck, X,
+  SlidersHorizontal, Store, Truck, X, Layers,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { signOut } from "next-auth/react";
@@ -27,6 +27,7 @@ const NAV_GROUPS = [
     items: [
       { name: "Inventory",   href: "/inventory",   icon: Package },
       { name: "Adjustments", href: "/adjustments", icon: SlidersHorizontal },
+      { name: "Chain Types", href: "/chain-types", icon: Layers },
     ],
   },
   {
@@ -61,6 +62,7 @@ export function Sidebar() {
   }, [isOpen]);
 
   const handleSignOut = async () => {
+    localStorage.removeItem("businessName");
     try { await signOut({ callbackUrl: "/login" }); }
     catch { window.location.href = "/login"; }
   };
@@ -90,18 +92,10 @@ export function Sidebar() {
       >
         {/* ── Header ── */}
         <div className="flex items-center justify-between h-16 px-4 border-b border-[hsl(214,32%,22%)] shrink-0">
-          <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0 flex-1">
-            {/* Logo mark — use square logo.png as the icon */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/logo.png"
-              alt="ChainTrack"
-              style={{ height: "36px", width: "36px", minWidth: "36px" }}
-              className="object-contain rounded"
-            />
+          <Link href="/dashboard" className="flex items-center min-w-0 flex-1">
             {/* Brand text */}
             <div className="min-w-0">
-              <p className="text-[14px] font-bold text-white leading-tight tracking-tight">
+              <p className="text-[15px] font-bold text-white leading-tight tracking-tight">
                 Chain<span className="text-[#C9922A]">Track</span>
               </p>
               <p className="text-[9px] text-[hsl(214,15%,48%)] leading-tight uppercase tracking-wider">

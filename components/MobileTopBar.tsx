@@ -53,19 +53,10 @@ export function MobileTopBar() {
             <Menu className="h-5 w-5" />
           </button>
 
-          {/* Logo mark + "ChainTrack" text — always visible */}
-          <div className="flex items-center gap-2 min-w-0">
-            {/* Small logo mark */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/logo.png"
-              alt=""
-              aria-hidden
-              style={{ height: "30px", width: "30px", minWidth: "30px" }}
-              className="object-contain rounded"
-            />
+          {/* "ChainTrack" text */}
+          <div className="flex items-center min-w-0">
             <div className="min-w-0">
-              <p className="text-[13px] font-bold text-white leading-tight tracking-tight">
+              <p className="text-[14px] font-bold text-white leading-tight tracking-tight">
                 Chain<span className="text-[#C9922A]">Track</span>
               </p>
               {businessName && (

@@ -1,20 +1,20 @@
-export const dynamic = 'force-dynamic'
+export const dynamic = "force-dynamic"
 
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { auth } from "@/lib/auth"
+import { getAuthUserId } from "@/lib/mobile-auth"
+import { ensureBusinessChainTypes } from "@/lib/chain-types"
 
 export async function GET(request: Request) {
   try {
-    const session = await auth()
-    const token = session?.user as any
-    
-    if (!token?.id) {
+    const userId = await getAuthUserId(request)
+
+    if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const business = await prisma.business.findUnique({
-      where: { userId: token.id as string }
+      where: { userId },
     })
 
     if (!business) {
@@ -23,7 +23,7 @@ export async function GET(request: Request) {
 
     const adjustments = await prisma.adjustment.findMany({
       where: { businessId: business.id },
-      orderBy: { adjustmentDate: "desc" }
+      orderBy: { adjustmentDate: "desc" },
     })
 
     const data = adjustments.map((a) => ({
@@ -46,66 +46,93 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const session = await auth()
-    const token = session?.user as any
-    
-    if (!token?.id) {
+    const userId = await getAuthUserId(request)
+
+    if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const business = await prisma.business.findUnique({
-      where: { userId: token.id as string }
+      where: { userId },
     })
 
     if (!business) {
       return NextResponse.json({ error: "Business not found" }, { status: 404 })
     }
 
+    const chainTypes = await ensureBusinessChainTypes(business.id)
+    const validInventoryTypes = new Set<string>()
+    for (const ct of chainTypes) {
+      validInventoryTypes.add(`KANNI_${ct.code}`)
+      validInventoryTypes.add(`CHAIN_${ct.code}`)
+      validInventoryTypes.add(`FINISHED_CHAIN_${ct.code}`)
+    }
+
     const body = await request.json()
-    const quantity = body.adjustmentType === "REMOVE" ? -body.quantity : body.quantity
-    const inventoryType = body.chainType === "OT" ? "CHAIN_OT" : "CHAIN_MEDIUM"
+    const inventoryType =
+      typeof body?.inventoryType === "string" && validInventoryTypes.has(body.inventoryType)
+        ? body.inventoryType
+        : body?.chainType && validInventoryTypes.has(`CHAIN_${body.chainType}`)
+        ? `CHAIN_${body.chainType}`
+        : null
 
-    // Create adjustment record
-    const adjustment = await prisma.adjustment.create({
-      data: {
-        businessId: business.id,
-        type: inventoryType,
-        quantity: quantity,
-        reason: body.reason,
-        adjustmentDate: new Date(body.adjustmentDate),
-      }
-    })
+    const rawQty = Number(body?.quantity)
+    const reason = typeof body?.reason === "string" ? body.reason.trim() : ""
+    const adjustmentDate = body?.adjustmentDate ? new Date(body.adjustmentDate) : null
 
-    // Update actual inventory
-    const inventory = await prisma.inventory.findUnique({
-      where: {
-        businessId_type: {
-          businessId: business.id,
-          type: inventoryType
-        }
-      }
-    })
+    if (!inventoryType) {
+      return NextResponse.json({ error: "Valid inventory type is required" }, { status: 400 })
+    }
+    if (!Number.isFinite(rawQty) || rawQty <= 0) {
+      return NextResponse.json({ error: "Quantity must be greater than 0" }, { status: 400 })
+    }
+    if (!reason) {
+      return NextResponse.json({ error: "Reason is required" }, { status: 400 })
+    }
+    if (!adjustmentDate || Number.isNaN(adjustmentDate.getTime())) {
+      return NextResponse.json({ error: "Valid adjustment date is required" }, { status: 400 })
+    }
 
-    if (inventory) {
-      await prisma.inventory.update({
-        where: { id: inventory.id },
-        data: {
-          quantity: {
-            increment: quantity
-          }
-        }
-      })
-    } else {
-      // Create inventory record if it doesn't exist
-      await prisma.inventory.create({
+    const isKanni = inventoryType.startsWith("KANNI_")
+    const normalizedQty = isKanni ? rawQty : Math.trunc(rawQty)
+    if (normalizedQty <= 0) {
+      return NextResponse.json({ error: "Quantity must be greater than 0" }, { status: 400 })
+    }
+
+    const signedQuantity = body.adjustmentType === "REMOVE" ? -normalizedQty : normalizedQty
+    const unit = isKanni ? "kg" : "pieces"
+
+    const adjustment = await prisma.$transaction(async (tx) => {
+      const created = await tx.adjustment.create({
         data: {
           businessId: business.id,
           type: inventoryType,
-          quantity: quantity,
-          unit: "pieces"
-        }
+          quantity: signedQuantity,
+          reason,
+          adjustmentDate,
+        },
       })
-    }
+
+      await tx.inventory.upsert({
+        where: {
+          businessId_type: {
+            businessId: business.id,
+            type: inventoryType,
+          },
+        },
+        update: {
+          quantity: { increment: signedQuantity },
+        },
+        create: {
+          businessId: business.id,
+          type: inventoryType,
+          quantity: signedQuantity,
+          unit,
+        },
+      })
+
+      return created
+    })
 
     return NextResponse.json(adjustment)
   } catch (error) {

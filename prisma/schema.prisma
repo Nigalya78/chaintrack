@@ -48,6 +48,22 @@ model Business {
   adjustments         Adjustment[]
   labourOpeningBalances LabourOpeningBalance[]
   finishingOpeningBalances FinishingOpeningBalance[]
+  chainTypes          ChainType[]
+}
+
+model ChainType {
+  id          String   @id @default(cuid())
+  businessId  String
+  code        String
+  name        String
+  chainsPerKg Int      @default(24)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, code])
 }
 
 // ==================== OPENING BALANCES ====================
@@ -61,6 +77,7 @@ model OpeningBalance {
   mediumChains        Int      @default(0)
   finishingOtChains    Int      @default(0)
   finishingMediumChains Int      @default(0)
+  balances            Json?
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
@@ -73,6 +90,7 @@ model LabourOpeningBalance {
   labourerId      String
   otChains        Int      @default(0)
   mediumChains    Int      @default(0)
+  pendingByType   Json?
   createdAt       DateTime @default(now())
 
   business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
@@ -87,6 +105,7 @@ model FinishingOpeningBalance {
   vendorId        String
   otChains        Int      @default(0)
   mediumChains    Int      @default(0)
+  pendingByType   Json?
   createdAt       DateTime @default(now())
 
   business      Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
@@ -117,6 +136,7 @@ model Labourer {
   phone     String?
   rateOt    Decimal? @db.Decimal(10, 2)
   rateMedium Decimal? @db.Decimal(10, 2)
+  rates     Json?
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -134,6 +154,7 @@ model FinishingVendor {
   area      String?
   rateOt    Decimal? @db.Decimal(10, 2)
   rateMedium Decimal? @db.Decimal(10, 2)
+  rates     Json?
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -151,6 +172,7 @@ model Shop {
   area      String?
   rateOt    Decimal? @db.Decimal(10, 2)
   rateMedium Decimal? @db.Decimal(10, 2)
+  rates     Json?
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

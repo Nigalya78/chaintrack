@@ -5,7 +5,8 @@ import bcrypt from "bcryptjs"
 export async function POST(request: Request) {
   try {
     const body = await request.json()
-    const { email, newPassword } = body
+    const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : ""
+    const newPassword = typeof body?.newPassword === "string" ? body.newPassword : ""
 
     if (!email || !newPassword) {
       return NextResponse.json({ error: "Email and new password are required" }, { status: 400 })
@@ -25,7 +26,7 @@ export async function POST(request: Request) {
     const hashed = await bcrypt.hash(newPassword, 12)
 
     await prisma.user.update({
-      where: { email },
+      where: { id: user.id },
       data: { password: hashed },
     })
 

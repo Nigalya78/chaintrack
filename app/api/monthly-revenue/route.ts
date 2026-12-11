@@ -1,96 +1,117 @@
-import { NextResponse } from "next/server";
-import { ensureSchema, query, queryValue } from "@/lib/db";
+export const dynamic = "force-dynamic"
 
-type RevenueBreakdownRow = {
-  year: number;
-  month: number;
-  revenue: string;
-  labour_amount: string;
-  purchase_amount: string;
-  finishing_amount: string;
-  profit: string;
-};
+import { NextResponse } from "next/server"
+import { prisma } from "@/lib/prisma"
+import { getAuthUserId } from "@/lib/mobile-auth"
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    await ensureSchema();
+    const userId = await getAuthUserId(request)
 
-    const monthlyBreakdownRows = await query<RevenueBreakdownRow>(
-      `
-      WITH month_keys AS (
-        SELECT DATE_TRUNC('month', sale_date)::date AS month_start FROM sales
-        UNION
-        SELECT DATE_TRUNC('month', transaction_date)::date AS month_start FROM labour_transactions
-        UNION
-        SELECT DATE_TRUNC('month', purchase_date)::date AS month_start FROM purchases
-        UNION
-        SELECT DATE_TRUNC('month', transaction_date)::date AS month_start FROM finishing_transactions
-      )
-      SELECT
-        EXTRACT(YEAR FROM mk.month_start)::int AS year,
-        EXTRACT(MONTH FROM mk.month_start)::int AS month,
-        COALESCE(s.revenue, 0)::numeric(14,2) AS revenue,
-        COALESCE(l.labour_amount, 0)::numeric(14,2) AS labour_amount,
-        COALESCE(p.purchase_amount, 0)::numeric(14,2) AS purchase_amount,
-        COALESCE(f.finishing_amount, 0)::numeric(14,2) AS finishing_amount,
-        (
-          COALESCE(s.revenue, 0)
-          - (COALESCE(l.labour_amount, 0) + COALESCE(p.purchase_amount, 0) + COALESCE(f.finishing_amount, 0))
-        )::numeric(14,2) AS profit
-      FROM month_keys mk
-      LEFT JOIN (
-        SELECT DATE_TRUNC('month', sale_date)::date AS month_start, SUM(total_amount) AS revenue
-        FROM sales
-        GROUP BY DATE_TRUNC('month', sale_date)
-      ) s ON s.month_start = mk.month_start
-      LEFT JOIN (
-        SELECT DATE_TRUNC('month', transaction_date)::date AS month_start, SUM(amount_given) AS labour_amount
-        FROM labour_transactions
-        GROUP BY DATE_TRUNC('month', transaction_date)
-      ) l ON l.month_start = mk.month_start
-      LEFT JOIN (
-        SELECT DATE_TRUNC('month', purchase_date)::date AS month_start, SUM(total_cost) AS purchase_amount
-        FROM purchases
-        GROUP BY DATE_TRUNC('month', purchase_date)
-      ) p ON p.month_start = mk.month_start
-      LEFT JOIN (
-        SELECT
-          DATE_TRUNC('month', transaction_date)::date AS month_start,
-          SUM(COALESCE(rate_per_piece, 0) * COALESCE(finished_chains_received, 0)) AS finishing_amount
-        FROM finishing_transactions
-        GROUP BY DATE_TRUNC('month', transaction_date)
-      ) f ON f.month_start = mk.month_start
-      ORDER BY year DESC, month DESC
-      `,
-    );
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
 
-    const totalRevenue = await queryValue("SELECT COALESCE(SUM(total_amount), 0) AS value FROM sales");
-    const currentMonthRevenue = await queryValue(
-      `
-      SELECT COALESCE(SUM(total_amount), 0) AS value
-      FROM sales
-      WHERE DATE_TRUNC('month', sale_date) = DATE_TRUNC('month', CURRENT_DATE)
-      `,
-    );
+    const business = await prisma.business.findUnique({
+      where: { userId },
+    })
 
-    return NextResponse.json(
-      {
-        totalRevenue,
-        currentMonthRevenue,
-        monthlyBreakdown: monthlyBreakdownRows.map((row) => ({
-          year: row.year,
-          month: row.month,
-          revenue: Number(row.revenue),
-          labourAmount: Number(row.labour_amount),
-          purchaseAmount: Number(row.purchase_amount),
-          finishingAmount: Number(row.finishing_amount),
-          profit: Number(row.profit),
-        })),
-      },
-      { status: 200 },
-    );
+    if (!business) {
+      return NextResponse.json({ error: "Business not found" }, { status: 404 })
+    }
+
+    const [sales, labourTxs, purchases, finishingTxs] = await Promise.all([
+      prisma.sale.findMany({
+        where: { businessId: business.id },
+        select: { totalAmount: true, saleDate: true },
+      }),
+      prisma.labourTransaction.findMany({
+        where: { businessId: business.id },
+        select: { amountGiven: true, transactionDate: true },
+      }),
+      prisma.purchase.findMany({
+        where: { businessId: business.id },
+        select: { totalCost: true, purchaseDate: true },
+      }),
+      prisma.finishingTransaction.findMany({
+        where: { businessId: business.id },
+        select: { ratePerPiece: true, finishedChainsReceived: true, transactionDate: true },
+      }),
+    ])
+
+    type MonthBucket = {
+      year: number
+      month: number
+      revenue: number
+      labourAmount: number
+      purchaseAmount: number
+      finishingAmount: number
+      profit: number
+    }
+
+    const buckets = new Map<string, MonthBucket>()
+    const getBucket = (d: Date) => {
+      const year = d.getUTCFullYear()
+      const month = d.getUTCMonth() + 1
+      const key = `${year}-${month}`
+      let b = buckets.get(key)
+      if (!b) {
+        b = { year, month, revenue: 0, labourAmount: 0, purchaseAmount: 0, finishingAmount: 0, profit: 0 }
+        buckets.set(key, b)
+      }
+      return b
+    }
+
+    let totalRevenue = 0
+    let currentMonthRevenue = 0
+    const now = new Date()
+    const curYear = now.getUTCFullYear()
+    const curMonth = now.getUTCMonth() + 1
+
+    for (const s of sales) {
+      const amt = Number(s.totalAmount) || 0
+      totalRevenue += amt
+      const b = getBucket(s.saleDate)
+      b.revenue += amt
+      if (b.year === curYear && b.month === curMonth) {
+        currentMonthRevenue += amt
+      }
+    }
+
+    for (const l of labourTxs) {
+      const b = getBucket(l.transactionDate)
+      b.labourAmount += Number(l.amountGiven ?? 0) || 0
+    }
+
+    for (const p of purchases) {
+      const b = getBucket(p.purchaseDate)
+      b.purchaseAmount += Number(p.totalCost) || 0
+    }
+
+    for (const f of finishingTxs) {
+      const b = getBucket(f.transactionDate)
+      const rate = Number(f.ratePerPiece ?? 0) || 0
+      b.finishingAmount += rate * f.finishedChainsReceived
+    }
+
+    const monthlyBreakdown = Array.from(buckets.values())
+      .map((b) => ({
+        ...b,
+        revenue: Number(b.revenue.toFixed(2)),
+        labourAmount: Number(b.labourAmount.toFixed(2)),
+        purchaseAmount: Number(b.purchaseAmount.toFixed(2)),
+        finishingAmount: Number(b.finishingAmount.toFixed(2)),
+        profit: Number((b.revenue - (b.labourAmount + b.purchaseAmount + b.finishingAmount)).toFixed(2)),
+      }))
+      .sort((a, b) => (b.year !== a.year ? b.year - a.year : b.month - a.month))
+
+    return NextResponse.json({
+      totalRevenue: Number(totalRevenue.toFixed(2)),
+      currentMonthRevenue: Number(currentMonthRevenue.toFixed(2)),
+      monthlyBreakdown,
+    })
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to load monthly revenue";
-    return NextResponse.json({ message }, { status: 500 });
+    console.error("Monthly revenue error:", error)
+    return NextResponse.json({ error: "Failed to load monthly revenue" }, { status: 500 })
   }
 }

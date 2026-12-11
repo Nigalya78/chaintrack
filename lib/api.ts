@@ -37,29 +37,29 @@ export const api = {
   listSuppliers: () => request<Supplier[]>("/api/suppliers"),
   createSupplier: (body: { name: string; phone: string; area?: string }) =>
     request<Supplier>("/api/suppliers", { method: "POST", body: JSON.stringify(body) }),
-  updateSupplier: (id: number, body: { name: string; phone: string; area?: string }) =>
+  updateSupplier: (id: string, body: { name: string; phone: string; area?: string }) =>
     request<Supplier>(`/api/suppliers/${id}`, { method: "PUT", body: JSON.stringify(body) }),
   listPurchases: () => request<PurchaseTransaction[]>("/api/purchases"),
   createPurchase: (body: {
-    supplierId: number;
+    supplierId: string;
     chainType: "OT" | "MEDIUM";
     kilograms: number;
     pricePerKg: number;
     purchaseDate: string;
   }) => request("/api/purchases", { method: "POST", body: JSON.stringify(body) }),
   listShops: () => request<Shop[]>("/api/shops"),
-  createShop: (body: { name: string; phone?: string; area?: string; rateOT?: number; rateMedium?: number }) =>
+  createShop: (body: { name: string; phone?: string; area?: string; rateOt?: number; rateMedium?: number }) =>
     request<Shop>("/api/shops", { method: "POST", body: JSON.stringify(body) }),
-  updateShop: (id: number, body: { name: string; phone?: string; area?: string; rateOT?: number; rateMedium?: number }) =>
+  updateShop: (id: string, body: { name: string; phone?: string; area?: string; rateOt?: number; rateMedium?: number }) =>
     request<Shop>(`/api/shops/${id}`, { method: "PUT", body: JSON.stringify(body) }),
-  listLabours: () => request<Labour[]>("/api/labour"),
-  createLabour: (body: { name: string; phone: string; rateOT?: number; rateMedium?: number }) =>
-    request<Labour>("/api/labour", { method: "POST", body: JSON.stringify(body) }),
-  updateLabour: (id: number, body: { name: string; phone: string; rateOT?: number; rateMedium?: number }) =>
-    request<Labour>(`/api/labour/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  listLabours: () => request<Labour[]>("/api/labourers"),
+  createLabour: (body: { name: string; phone?: string; rateOt?: number; rateMedium?: number }) =>
+    request<Labour>("/api/labourers", { method: "POST", body: JSON.stringify(body) }),
+  updateLabour: (id: string, body: { name: string; phone?: string; rateOt?: number; rateMedium?: number }) =>
+    request<Labour>(`/api/labourers/${id}`, { method: "PUT", body: JSON.stringify(body) }),
   listLabourTransactions: () => request<LabourTransaction[]>("/api/labour-transactions"),
   createLabourTransaction: (body: {
-    labourId: number;
+    labourerId: string;
     chainType: "OT" | "MEDIUM";
     chainsGiven: number;
     chainsReceived: number;
@@ -68,7 +68,7 @@ export const api = {
   }) => request("/api/labour-transactions", { method: "POST", body: JSON.stringify(body) }),
   listFinishingTransactions: () => request<FinishingTransaction[]>("/api/finishing-transactions"),
   createFinishingTransaction: (body: {
-    finishingWorkerId: number;
+    vendorId: string;
     chainType: "OT" | "MEDIUM";
     chainsGiven: number;
     finishedChainsReceived: number;
@@ -76,24 +76,24 @@ export const api = {
     transactionDate: string;
     notes?: string;
   }) => request("/api/finishing-transactions", { method: "POST", body: JSON.stringify(body) }),
-  listFinishingWorkers: () => request<FinishingWorker[]>("/api/finishing-workers"),
+  listFinishingWorkers: () => request<FinishingWorker[]>("/api/finishing-vendors"),
   createFinishingWorker: (body: {
     name: string;
-    phone: string;
+    phone?: string;
     area?: string;
-    rateOT?: number;
+    rateOt?: number;
     rateMedium?: number;
-  }) => request<FinishingWorker>("/api/finishing-workers", { method: "POST", body: JSON.stringify(body) }),
-  updateFinishingWorker: (id: number, body: {
+  }) => request<FinishingWorker>("/api/finishing-vendors", { method: "POST", body: JSON.stringify(body) }),
+  updateFinishingWorker: (id: string, body: {
     name: string;
-    phone: string;
+    phone?: string;
     area?: string;
-    rateOT?: number;
+    rateOt?: number;
     rateMedium?: number;
-  }) => request<FinishingWorker>(`/api/finishing-workers/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  }) => request<FinishingWorker>(`/api/vendors/${id}`, { method: "PUT", body: JSON.stringify({ ...body, type: "FINISHING" }) }),
   listSales: () => request<SaleTransaction[]>("/api/sales"),
   createSale: (body: {
-    shopId: number;
+    shopId: string;
     chainType: "OT" | "MEDIUM";
     chainCount: number;
     pricePerChain: number;

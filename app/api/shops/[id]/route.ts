@@ -1,23 +1,23 @@
-export const dynamic = 'force-dynamic'
+export const dynamic = "force-dynamic"
 
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { auth } from "@/lib/auth"
+import { getAuthUserId } from "@/lib/mobile-auth"
+import { buildRatesPayload, extractRates } from "@/lib/chain-types"
 
 export async function DELETE(
   request: Request,
   { params }: { params: { id: string } }
 ) {
   try {
-    const session = await auth()
-    const token = session?.user as any
+    const userId = await getAuthUserId(request)
 
-    if (!token?.id) {
+    if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const business = await prisma.business.findUnique({
-      where: { userId: token.id as string }
+      where: { userId },
     })
 
     if (!business) {
@@ -27,7 +27,7 @@ export async function DELETE(
     const { id } = params
 
     const existing = await prisma.shop.findFirst({
-      where: { id, businessId: business.id }
+      where: { id, businessId: business.id },
     })
 
     if (!existing) {
@@ -47,15 +47,14 @@ export async function PUT(
   { params }: { params: { id: string } }
 ) {
   try {
-    const session = await auth()
-    const token = session?.user as any
+    const userId = await getAuthUserId(request)
 
-    if (!token?.id) {
+    if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const business = await prisma.business.findUnique({
-      where: { userId: token.id as string }
+      where: { userId },
     })
 
     if (!business) {
@@ -70,12 +69,14 @@ export async function PUT(
     }
 
     const existing = await prisma.shop.findFirst({
-      where: { id, businessId: business.id }
+      where: { id, businessId: business.id },
     })
 
     if (!existing) {
       return NextResponse.json({ error: "Shop not found" }, { status: 404 })
     }
+
+    const rateData = buildRatesPayload(body)
 
     const updated = await prisma.shop.update({
       where: { id },
@@ -83,12 +84,13 @@ export async function PUT(
         name: body.name.trim(),
         phone: body.phone?.trim() || null,
         area: body.area?.trim() || null,
-        rateOt: body.rateOt ?? null,
-        rateMedium: body.rateMedium ?? null,
-      }
+        rateOt: rateData.rateOt,
+        rateMedium: rateData.rateMedium,
+        rates: rateData.rates,
+      },
     })
 
-    return NextResponse.json(updated)
+    return NextResponse.json({ ...updated, rates: extractRates(updated) })
   } catch (error) {
     console.error("Shop update error:", error)
     return NextResponse.json({ error: "Failed to update shop" }, { status: 500 })
