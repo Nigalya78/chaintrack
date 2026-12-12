@@ -12,7 +12,10 @@
     "android": {
       "package": "com.chaintrack.app",
       "softwareKeyboardLayoutMode": "resize",
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "runtimeVersion": {
+        "policy": "appVersion"
+      }
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -25,6 +28,9 @@
       "eas": {
         "projectId": "9369fda0-fefa-4fe8-a1de-79843686e96b"
       }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/9369fda0-fefa-4fe8-a1de-79843686e96b"
     }
   }
 }

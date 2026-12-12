@@ -31,6 +31,10 @@ function detectDefaultApiUrl(): string {
   const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
   if (envUrl) return envUrl.replace(/\/+$/, "");
 
+  // Installed builds and over-the-air updates must always reach the live site,
+  // even if the environment variable wasn't set when the bundle was made.
+  if (!__DEV__) return "https://chaintrack-mocha.vercel.app";
+
   const hostUri =
     Constants.expoConfig?.hostUri ??
     (Constants as unknown as { manifest2?: { extra?: { expoGo?: { debuggerHost?: string } } } })
