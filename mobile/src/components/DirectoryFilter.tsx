@@ -277,7 +277,7 @@ export function FilterBar({ ctl, chainTypes }: { ctl: DirectoryFilterCtl; chainT
                   ]}
                 />
               )}
-              {(ctl.kind === "labourers" || ctl.kind === "shops") && (
+              {ctl.kind === "shops" && (
                 <Chips<Filters["status"]>
                   title={t("statusLabel")}
                   value={draft.status}
@@ -298,7 +298,11 @@ export function FilterBar({ ctl, chainTypes }: { ctl: DirectoryFilterCtl; chainT
             </ScrollView>
 
             <View style={styles.footer}>
-              <TouchableOpacity style={[styles.btn, styles.btnOutline]} onPress={() => setDraft(DEFAULTS)} activeOpacity={0.8}>
+              <TouchableOpacity style={[styles.btn, styles.btnOutline]} onPress={() => {
+                  setDraft(DEFAULTS);
+                  ctl.setFilters(DEFAULTS);
+                  setOpen(false);
+                }} activeOpacity={0.8}>
                 <Text style={[styles.btnText, { color: COLORS.navy }]}>{t("resetOpt")}</Text>
               </TouchableOpacity>
               <TouchableOpacity

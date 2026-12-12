@@ -1,7 +1,7 @@
 import { lengthSlots } from "../lib/lengths";
 import { FilterBar, PersonTotalsLines, useDirectoryFilter } from "../components/DirectoryFilter";
 import React, { useCallback, useRef, useState } from "react";
-import { Keyboard, StyleSheet, Text, TextInput, View } from "react-native";
+import { Keyboard, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useLanguage } from "../context/LanguageContext";
 import { mobileApi } from "../lib/api";
 import { useAutoReload } from "../hooks/useAutoReload";
@@ -65,6 +65,7 @@ function formatRatesSummary(
 export function DirectoryScreen() {
   const { t } = useLanguage();
   const [tab, setTab] = useState<DirTab>("labourers");
+  const [phoneFor, setPhoneFor] = useState<string | null>(null);
   const labTotals = useDirectoryFilter("labourers");
   const venTotals = useDirectoryFilter("vendors");
   const shopTotals = useDirectoryFilter("shops");
@@ -420,16 +421,17 @@ export function DirectoryScreen() {
           ) : (
             labTotals.apply(labourers).map((item, idx, shown) => (
               <View key={item.id} style={[styles.row, idx === shown.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
-                <View style={{ flex: 1 }}>
-                  <View style={styles.rowTop}>
-                    <Text style={styles.rowTitle}>{item.name}</Text>
-                    <Badge label={item.active ? t("active") : t("inactive")} tone={item.active ? "emerald" : "muted"} />
-                  </View>
-                  <Text style={styles.rowSub}>
-                    {item.phone || t("noPhone")} · {formatRatesSummary(chainTypes, item, t("noRatesSet"), false)}
-                  </Text>
+                {/* Tap the labourer to show or hide the phone number. */}
+                <TouchableOpacity
+                  style={{ flex: 1 }}
+                  activeOpacity={0.7}
+                  onPress={() => setPhoneFor((p) => (p === item.id ? null : item.id))}
+                >
+                  <Text style={styles.rowTitle}>{item.name}</Text>
+                  <Text style={styles.rowSub}>{formatRatesSummary(chainTypes, item, t("noRatesSet"), false)}</Text>
+                  {phoneFor === item.id ? <Text style={styles.rowPhone}>{item.phone || t("noPhone")}</Text> : null}
                   <PersonTotalsLines ctl={labTotals} id={item.id} chainTypes={chainTypes} />
-                </View>
+                </TouchableOpacity>
                 <RowActions
                   onEdit={() => openEditLabourer(item)}
                   onDelete={() => requestDelete(item.name, () => mobileApi.deleteLabourer(item.id).then(() => undefined))}
@@ -592,5 +594,6 @@ const styles = StyleSheet.create({
   rowTop: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 3 },
   rowTitle: { fontSize: 14, fontWeight: "700", color: COLORS.navy },
   rowSub: { fontSize: 12, color: COLORS.textMuted },
+  rowPhone: { fontSize: 13, fontWeight: "700", color: COLORS.navy, marginTop: 3 },
   dialogFooter: { flexDirection: "row", gap: 10, marginTop: 4 },
 });
