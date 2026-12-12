@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import {
   LayoutDashboard, Users, ShoppingCart, Hammer,
   Sparkles, DollarSign, LogOut, User, Package,
-  SlidersHorizontal, Store, Truck, X, Layers,
+  SlidersHorizontal, Store, Truck, X, Layers, Wallet, BarChart3,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { signOut } from "next-auth/react";
@@ -24,6 +24,8 @@ const NAV_GROUPS: {
       { nameKey: "navLabour",      href: "/labour-transactions",    icon: Hammer },
       { nameKey: "navFinishing",   href: "/finishing-transactions", icon: Sparkles },
       { nameKey: "navSales",       href: "/sales",                  icon: DollarSign },
+      { nameKey: "navExpenses",    href: "/expenses",               icon: Wallet },
+      { nameKey: "navReports",     href: "/reports",                icon: BarChart3 },
     ],
   },
   {

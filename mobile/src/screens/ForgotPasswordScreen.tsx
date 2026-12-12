@@ -31,6 +31,7 @@ export function ForgotPasswordScreen({ navigation }: Props) {
   const keyboardVisible = useKeyboardHeight() > 0;
 
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
@@ -44,6 +45,7 @@ export function ForgotPasswordScreen({ navigation }: Props) {
     Keyboard.dismiss();
     setError("");
     if (!email.includes("@")) return setError(t("errValidEmail"));
+    if (phone.replace(/\D/g, "").length < 10) return setError(t("phoneLabel") + " (10 digits)");
     if (newPassword.length < 8) return setError(t("errMin8Chars"));
     if (newPassword !== confirmPassword) return setError(t("errPasswordMismatch"));
 
@@ -51,6 +53,7 @@ export function ForgotPasswordScreen({ navigation }: Props) {
     try {
       await mobileApi.forgotPassword({
         email: email.trim().toLowerCase(),
+        phone,
         newPassword,
       });
       setSuccess(true);
@@ -106,6 +109,18 @@ export function ForgotPasswordScreen({ navigation }: Props) {
                 keyboardType="email-address"
                 autoCapitalize="none"
                 leftIcon="mail-outline"
+                returnKeyType="next"
+                blurOnSubmit={false}
+                onSubmitEditing={() => newPassRef.current?.focus()}
+                required
+              />
+              <InputField
+                label={t("phoneLabel")}
+                value={phone}
+                onChangeText={setPhone}
+                placeholder="Registered phone number"
+                keyboardType="phone-pad"
+                leftIcon="call-outline"
                 returnKeyType="next"
                 blurOnSubmit={false}
                 onSubmitEditing={() => newPassRef.current?.focus()}

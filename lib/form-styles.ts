@@ -10,6 +10,9 @@ export const S = {
   date:
     "w-full px-3.5 py-2.5 rounded-[var(--radius)] border border-border bg-white text-sm text-foreground outline-none transition-all duration-150 hover:border-[#C9922A]/50 focus:border-[#C9922A] focus:ring-2 focus:ring-[#C9922A]/20",
 
+  dateSm:
+    "w-[8.75rem] px-2.5 py-1.5 rounded-[var(--radius)] border border-border bg-white text-xs text-foreground outline-none focus:border-[#C9922A] focus:ring-2 focus:ring-[#C9922A]/20",
+
   infoBanner:
     "rounded-[var(--radius)] bg-[hsl(38,66%,96%)] border border-[#C9922A]/30 px-4 py-3 text-sm text-[hsl(214,32%,25%)]",
 

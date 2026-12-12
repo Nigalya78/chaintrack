@@ -12,6 +12,7 @@ import { NumericInput } from "@/components/ui/NumericInput"
 import { S } from "@/lib/form-styles"
 import { Pencil, Trash2, Plus, X } from "lucide-react"
 import { useWebLanguage } from "@/lib/i18n"
+import { PeopleTotals } from "@/components/PeopleTotals"
 
 type ChainTypeItem = { id: string; code: string; name: string; chainsPerKg: number; active: boolean }
 type Labourer = { id: string; name: string; phone: string|null; rateOt: number|null; rateMedium: number|null; rates?: Record<string, number>; active: boolean }
@@ -135,6 +136,8 @@ export default function LabourPage() {
           </form>
         </Card>
       )}
+
+      <PeopleTotals kind="labourers" chainTypes={chainTypes} />
 
       <Card title={t("navLabourers")}>
         <DataTable

@@ -13,6 +13,7 @@ import { Select } from "@/components/ui/Select"
 import { S } from "@/lib/form-styles"
 import { Pencil, Trash2, Plus, X } from "lucide-react"
 import { useWebLanguage } from "@/lib/i18n"
+import { PeopleTotals } from "@/components/PeopleTotals"
 import { lengthSlots } from "@/lib/chain-lengths"
 
 type ChainTypeItem = { id: string; code: string; name: string; chainsPerKg: number; active: boolean }
@@ -36,6 +37,14 @@ function toRatesPayload(raw: Record<string, string>): Record<string, number> {
     }
   }
   return out
+}
+
+// A finishing vendor must have a finishing rate (24") for at least one chain type.
+function hasBaseRate(cts: ChainTypeItem[], raw: Record<string, string>): boolean {
+  return cts.filter(c => c.active).some(c => {
+    const n = parseFloat(raw[c.code] ?? "")
+    return Number.isFinite(n) && n >= 0
+  })
 }
 
 export default function VendorsPage() {
@@ -65,6 +74,10 @@ export default function VendorsPage() {
   async function create(e: React.FormEvent) {
     e.preventDefault()
     setError("")
+    if (fd.type === "FINISHING" && !hasBaseRate(chainTypes, fd.rates)) {
+      setError(t("finishingRateRequired"))
+      return
+    }
     const res = await fetch("/api/vendors", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -85,6 +98,10 @@ export default function VendorsPage() {
     e.preventDefault()
     if (!edit) return
     setError("")
+    if (edit.type === "FINISHING" && !hasBaseRate(chainTypes, ef.rates)) {
+      setError(t("finishingRateRequired"))
+      return
+    }
     setSaving(true)
     const res = await fetch(`/api/vendors/${edit.id}`, {
       method: "PUT",
@@ -145,6 +162,8 @@ export default function VendorsPage() {
           </form>
         </Card>
       )}
+
+      <PeopleTotals kind="vendors" chainTypes={chainTypes} />
 
       <Card title={t("navVendors")}>
         <DataTable

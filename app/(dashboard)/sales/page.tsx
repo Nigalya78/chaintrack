@@ -10,11 +10,13 @@ import { NumericInput } from "@/components/ui/NumericInput"
 import { S } from "@/lib/form-styles"
 import { Plus, X } from "lucide-react"
 import { useWebLanguage } from "@/lib/i18n"
+import { RowActions } from "@/components/ui/RowActions"
+import { ConfirmDelete } from "@/components/ui/ConfirmDelete"
 import { FINISH_LENGTHS, lengthLabel, rateKey } from "@/lib/chain-lengths"
 
 type ChainTypeItem = { id: string; code: string; name: string; chainsPerKg: number; active: boolean }
 type Shop = { id: string; name: string; rateOt: number | string | null; rateMedium: number | string | null; rates?: Record<string, number> }
-type Sale = { id: string; shopName: string; chainType: string; chainCount: number; length?: number; pricePerChain: number | string; totalAmount: number | string; saleDate: string }
+type Sale = { id: string; shopId: string; shopName: string; chainType: string; chainCount: number; length?: number; pricePerChain: number | string; totalAmount: number | string; saleDate: string }
 
 function getRate(s: Shop | undefined, code: string): number | null {
   if (!s) return null
@@ -34,6 +36,10 @@ export default function SalesPage() {
   const [showForm, setShowForm] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState("")
+  const [editId, setEditId] = useState<string | null>(null)
+  const [delRow, setDelRow] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [delError, setDelError] = useState("")
   const [f, setF] = useState({ shopId: "", chainType: "OT", length: 24, chainCount: "", pricePerChain: "", saleDate: new Date().toISOString().slice(0, 10) })
 
   const activeTypes = chainTypes.filter(c => c.active)
@@ -66,8 +72,8 @@ export default function SalesPage() {
     setError("")
     setSubmitting(true)
     try {
-      const res = await fetch("/api/sales", {
-        method: "POST",
+      const res = await fetch(editId ? `/api/sales/${editId}` : "/api/sales", {
+        method: editId ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           shopId: f.shopId,
@@ -83,6 +89,7 @@ export default function SalesPage() {
         setError(d?.error || "Failed to save sale")
       } else {
         setShowForm(false)
+        setEditId(null)
         setF(prev => ({ shopId: "", chainType: prev.chainType, length: prev.length, chainCount: "", pricePerChain: "", saleDate: new Date().toISOString().slice(0, 10) }))
         await load()
       }
@@ -93,17 +100,35 @@ export default function SalesPage() {
     }
   }
 
+  function startEdit(sale: Sale) {
+    setError("")
+    setEditId(sale.id)
+    setF({ shopId: sale.shopId, chainType: sale.chainType, length: sale.length ?? 24, chainCount: String(sale.chainCount), pricePerChain: String(Number(sale.pricePerChain)), saleDate: sale.saleDate })
+    setShowForm(true)
+    window.scrollTo({ top: 0, behavior: "smooth" })
+  }
+
+  async function doDelete() {
+    if (!delRow) return
+    setDeleting(true); setDelError("")
+    const res = await fetch(`/api/sales/${delRow}`, { method: "DELETE" })
+    const d = await res.json().catch(() => null)
+    if (!res.ok) setDelError(d?.error || "Failed to delete")
+    else { setDelRow(null); await load() }
+    setDeleting(false)
+  }
+
   if (loading) return <div className="p-6 text-sm text-[hsl(var(--foreground-muted))] animate-pulse">{t("loading")}</div>
 
   return (
     <div>
       <PageHeader title={t("salesTitle")} subtitle={t("salesSub")}
-        action={<Button variant="gold" size="sm" onClick={() => { setError(""); setShowForm(!showForm) }}>
+        action={<Button variant="gold" size="sm" onClick={() => { setError(""); if (showForm) { setEditId(null); setF(prev => ({ shopId: "", chainType: prev.chainType, length: 24, chainCount: "", pricePerChain: "", saleDate: new Date().toISOString().slice(0, 10) })) } setShowForm(!showForm) }}>
           {showForm ? <><X className="h-4 w-4"/>{t("cancel")}</> : <><Plus className="h-4 w-4"/>{t("add")}</>}
         </Button>} />
 
       {showForm && (
-        <Card title={t("newSale")} className="mb-4">
+        <Card title={editId ? t("edit") : t("newSale")} className="mb-4">
           <form onSubmit={submit} className="space-y-4">
             {error && <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{error}</div>}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -147,10 +172,12 @@ export default function SalesPage() {
 
       <Card title={t("historyTitle")} subtitle={`${sales.length} ${t("recordsSuffix")}`}>
         <DataTable
-          columns={[t("colDate"), t("shopLabel"), t("colType"), t("finishedLengthLabel"), t("chains"), t("ratePerChainLabel"), t("totalLabel")]}
-          rows={sales.map(s => [s.saleDate, s.shopName, typeNameMap.get(s.chainType) || s.chainType, lengthLabel(s.length ?? 24), s.chainCount, s.pricePerChain != null ? `₹${Number(s.pricePerChain).toFixed(2)}` : "-", s.totalAmount != null ? `₹${Number(s.totalAmount).toLocaleString()}` : "-"])}
+          columns={[t("colDate"), t("shopLabel"), t("colType"), t("finishedLengthLabel"), t("chains"), t("ratePerChainLabel"), t("totalLabel"), ""]}
+          rows={sales.map(s => [s.saleDate, s.shopName, typeNameMap.get(s.chainType) || s.chainType, lengthLabel(s.length ?? 24), s.chainCount, s.pricePerChain != null ? `₹${Number(s.pricePerChain).toFixed(2)}` : "-", s.totalAmount != null ? `₹${Number(s.totalAmount).toLocaleString()}` : "-", <RowActions key={s.id} onEdit={() => startEdit(s)} onDelete={() => { setDelError(""); setDelRow(s.id) }} />])}
         />
       </Card>
+
+      <ConfirmDelete open={delRow !== null} onClose={() => { setDelRow(null); setDelError("") }} onConfirm={doDelete} busy={deleting} error={delError} />
     </div>
   )
 }

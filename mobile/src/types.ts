@@ -190,3 +190,34 @@ export type ProfileResponse = {
   email: string;
   business: BusinessProfile | null;
 };
+
+export type Expense = {
+  id: string;
+  amount: number;
+  note: string;
+  expenseDate: string;
+};
+
+export type PersonTotals = {
+  id: string;
+  name: string;
+  type: "LABOUR" | "FINISHING" | "SUPPLIER";
+  byType: Record<string, Record<string, number>>;
+};
+
+export type MonthlyReportRow = {
+  year: number;
+  month: number;
+  revenue: number;
+  purchaseAmount: number;
+  labourAmount: number;
+  finishingAmount: number;
+  expenseAmount: number;
+  profit: number;
+};
+
+export type MonthlyReport = {
+  totalRevenue: number;
+  totalExpenses: number;
+  monthlyBreakdown: MonthlyReportRow[];
+};

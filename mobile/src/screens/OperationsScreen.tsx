@@ -13,6 +13,7 @@ import type {
   LabourTransaction,
   Purchase,
   Sale,
+  Expense,
   Shop,
   Supplier,
 } from "../types";
@@ -20,6 +21,8 @@ import {
   Badge,
   ChipSelector,
   EmptyState,
+  RowActions,
+  ConfirmDialog,
   ErrorBanner,
   InfoBanner,
   InputField,
@@ -31,7 +34,7 @@ import {
   SelectPicker,
 } from "../components/ui";
 
-type Section = "purchases" | "labour" | "finishing" | "sales";
+type Section = "purchases" | "labour" | "finishing" | "sales" | "expenses";
 
 function getEntityRate(
   entity: { rates?: Record<string, number>; rateOt?: string | number | null; rateMedium?: string | number | null } | undefined,
@@ -63,6 +66,18 @@ export function OperationsScreen() {
   const [labourTxs, setLabourTxs] = useState<LabourTransaction[]>([]);
   const [finishingTxs, setFinishingTxs] = useState<FinishingTransaction[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
+  const [expenses, setExpenses] = useState<Expense[]>([]);
+
+  // Editing / deleting entries
+  const [editId, setEditId] = useState<string | null>(null);
+  const [delTarget, setDelTarget] = useState<{ kind: Section; id: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [delError, setDelError] = useState("");
+
+  // Expense form
+  const [xAmount, setXAmount] = useState("");
+  const [xNote, setXNote] = useState("");
+  const [xDate, setXDate] = useState(todayISO());
 
   // Purchase form
   const [pSupplierId, setPSupplierId] = useState("");
@@ -85,7 +100,6 @@ export function OperationsScreen() {
   const [fGiven, setFGiven] = useState("0");
   const [fRecv, setFRecv] = useState("0");
   const [fLen, setFLen] = useState(24);
-  const [fRate, setFRate] = useState("");
   const [fDate, setFDate] = useState(todayISO());
   const [fNotes, setFNotes] = useState("");
 
@@ -103,7 +117,6 @@ export function OperationsScreen() {
   const lDateRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const lNotesRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const fRecvRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const fRateRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const fDateRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const fNotesRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const sPriceRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -121,7 +134,7 @@ export function OperationsScreen() {
   const loadAll = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     try {
-      const [cts, sup, lab, ven, sho, pur, ltx, ftx, sal] = await Promise.all([
+      const [cts, sup, lab, ven, sho, pur, ltx, ftx, sal, exp] = await Promise.all([
         mobileApi.listChainTypes(),
         mobileApi.listSuppliers(),
         mobileApi.listLabourers(),
@@ -131,6 +144,7 @@ export function OperationsScreen() {
         mobileApi.listLabourTransactions(),
         mobileApi.listFinishingTransactions(),
         mobileApi.listSales(),
+        mobileApi.listExpenses(),
       ]);
       setChainTypes(cts);
       setSuppliers(sup);
@@ -141,6 +155,7 @@ export function OperationsScreen() {
       setLabourTxs(ltx);
       setFinishingTxs(ftx);
       setSales(sal);
+      setExpenses(exp);
 
       const firstActive = cts.find((c) => c.active)?.code || cts[0]?.code;
       if (firstActive) {
@@ -165,10 +180,90 @@ export function OperationsScreen() {
   const activeTypes = chainTypes.filter((c) => c.active);
   const typeNameMap = new Map(chainTypes.map((c) => [c.code, c.name]));
 
+  function resetForms() {
+    setEditId(null);
+    setPSupplierId(""); setPKg(""); setPPrice(""); setPDate(todayISO());
+    setLId(""); setLGiven("0"); setLRecv("0"); setLDate(todayISO()); setLNotes("");
+    setFVendorId(""); setFGiven("0"); setFRecv("0"); setFLen(24); setFDate(todayISO()); setFNotes("");
+    setSShopId(""); setSCount(""); setSLen(24); setSPrice(""); setSDate(todayISO());
+    setXAmount(""); setXNote(""); setXDate(todayISO());
+  }
+
   function switchSection(next: Section) {
     setSection(next);
     setShowForm(false);
+    resetForms();
     setError("");
+  }
+
+  function openEditor() {
+    setShowForm(true);
+    setError("");
+  }
+
+  function startEditPurchase(p: Purchase) {
+    resetForms(); setEditId(p.id);
+    setPSupplierId(p.supplierId); setPChainType(p.chainType); setPKg(String(Number(p.kilograms)));
+    setPPrice(String(Number(p.pricePerKg))); setPDate(p.purchaseDate); openEditor();
+  }
+  function startEditLabour(tx: LabourTransaction) {
+    resetForms(); setEditId(tx.id);
+    setLId(tx.labourerId); setLType(tx.chainType); setLGiven(String(tx.chainsGiven)); setLRecv(String(tx.chainsReceived));
+    setLDate(tx.transactionDate); setLNotes(tx.notes ?? ""); openEditor();
+  }
+  function startEditFinishing(tx: FinishingTransaction) {
+    resetForms(); setEditId(tx.id);
+    setFVendorId(tx.vendorId); setFType(tx.chainType); setFGiven(String(tx.chainsGiven)); setFRecv(String(tx.finishedChainsReceived));
+    setFLen(tx.finishedLength ?? 24); setFDate(tx.transactionDate); setFNotes(tx.notes ?? ""); openEditor();
+  }
+  function startEditSale(sl: Sale) {
+    resetForms(); setEditId(sl.id);
+    setSShopId(sl.shopId); setSType(sl.chainType); setSLen(sl.length ?? 24); setSCount(String(sl.chainCount));
+    setSPrice(String(Number(sl.pricePerChain))); setSDate(sl.saleDate); openEditor();
+  }
+  function startEditExpense(x: Expense) {
+    resetForms(); setEditId(x.id);
+    setXAmount(String(x.amount)); setXNote(x.note); setXDate(x.expenseDate); openEditor();
+  }
+
+  async function executeDelete() {
+    if (!delTarget) return;
+    setDeleting(true);
+    setDelError("");
+    try {
+      const { kind, id } = delTarget;
+      if (kind === "purchases") await mobileApi.deletePurchase(id);
+      else if (kind === "labour") await mobileApi.deleteLabourTransaction(id);
+      else if (kind === "finishing") await mobileApi.deleteFinishingTransaction(id);
+      else if (kind === "sales") await mobileApi.deleteSale(id);
+      else await mobileApi.deleteExpense(id);
+      setDelTarget(null);
+      await loadAll(false);
+    } catch (err) {
+      setDelError(err instanceof Error ? err.message : "Failed to delete");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  async function submitExpense() {
+    Keyboard.dismiss();
+    setError("");
+    if (!xAmount || !(parseFloat(xAmount) > 0)) return setError("Enter a valid amount.");
+    if (!xNote.trim()) return setError("Enter a note (reason for the expense).");
+    setSubmitting(true);
+    try {
+      const body = { amount: parseFloat(xAmount), note: xNote.trim(), expenseDate: xDate };
+      if (editId) await mobileApi.updateExpense(editId, body);
+      else await mobileApi.createExpense(body);
+      setShowForm(false);
+      resetForms();
+      await loadAll(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save expense");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   async function submitPurchase() {
@@ -179,17 +274,17 @@ export function OperationsScreen() {
     if (pPrice === "" || parseFloat(pPrice) < 0) return setError("Enter valid price per kg.");
     setSubmitting(true);
     try {
-      await mobileApi.createPurchase({
+      const body = {
         supplierId: pSupplierId,
         chainType: pChainType,
         kilograms: parseFloat(pKg),
         pricePerKg: parseFloat(pPrice),
         purchaseDate: pDate,
-      });
+      };
+      if (editId) await mobileApi.updatePurchase(editId, body);
+      else await mobileApi.createPurchase(body);
       setShowForm(false);
-      setPSupplierId("");
-      setPKg("");
-      setPPrice("");
+      resetForms();
       await loadAll(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save purchase");
@@ -204,19 +299,18 @@ export function OperationsScreen() {
     if (!lId) return setError("Please select a labourer.");
     setSubmitting(true);
     try {
-      await mobileApi.createLabourTransaction({
+      const body = {
         labourerId: lId,
         chainType: lType,
         chainsGiven: parseInt(lGiven) || 0,
         chainsReceived: parseInt(lRecv) || 0,
         transactionDate: lDate,
         notes: lNotes.trim() || null,
-      });
+      };
+      if (editId) await mobileApi.updateLabourTransaction(editId, body);
+      else await mobileApi.createLabourTransaction(body);
       setShowForm(false);
-      setLId("");
-      setLGiven("0");
-      setLRecv("0");
-      setLNotes("");
+      resetForms();
       await loadAll(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save labour transaction");
@@ -231,22 +325,19 @@ export function OperationsScreen() {
     if (!fVendorId) return setError("Please select a finishing vendor.");
     setSubmitting(true);
     try {
-      await mobileApi.createFinishingTransaction({
+      const body = {
         vendorId: fVendorId,
         chainType: fType,
         chainsGiven: parseInt(fGiven) || 0,
         finishedChainsReceived: parseInt(fRecv) || 0,
         finishedLength: fLen,
-        ratePerPiece: fRate !== "" ? parseFloat(fRate) : null,
         transactionDate: fDate,
         notes: fNotes.trim() || null,
-      });
+      };
+      if (editId) await mobileApi.updateFinishingTransaction(editId, body);
+      else await mobileApi.createFinishingTransaction(body);
       setShowForm(false);
-      setFVendorId("");
-      setFGiven("0");
-      setFRecv("0");
-      setFRate("");
-      setFNotes("");
+      resetForms();
       await loadAll(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save finishing transaction");
@@ -263,18 +354,18 @@ export function OperationsScreen() {
     if (sPrice === "" || parseFloat(sPrice) < 0) return setError("Enter price per chain.");
     setSubmitting(true);
     try {
-      await mobileApi.createSale({
+      const body = {
         shopId: sShopId,
         chainType: sType,
         chainCount: parseInt(sCount),
         length: sLen,
         pricePerChain: parseFloat(sPrice),
         saleDate: sDate,
-      });
+      };
+      if (editId) await mobileApi.updateSale(editId, body);
+      else await mobileApi.createSale(body);
       setShowForm(false);
-      setSShopId("");
-      setSCount("");
-      setSPrice("");
+      resetForms();
       await loadAll(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save sale");
@@ -301,6 +392,7 @@ export function OperationsScreen() {
           { key: "labour", label: t("tabLabour") },
           { key: "finishing", label: t("tabFinishing") },
           { key: "sales", label: t("tabSales") },
+          { key: "expenses", label: t("navExpenses") },
         ]}
         value={section}
         onChange={switchSection}
@@ -314,13 +406,16 @@ export function OperationsScreen() {
             ? t("titleLabourTx")
             : section === "finishing"
             ? t("titleFinishingTx")
-            : t("tabSales")
+            : section === "sales"
+            ? t("tabSales")
+            : t("expensesTitle")
         }
         action={
           <PrimaryButton
             title={showForm ? t("cancel") : t("add")}
             onPress={() => {
               setError("");
+              if (showForm) resetForms();
               setShowForm((p) => !p);
             }}
             variant={showForm ? "outline" : "gold"}
@@ -336,7 +431,7 @@ export function OperationsScreen() {
       {section === "purchases" && (
         <>
           {showForm && (
-            <SectionCard title={t("newPurchaseTitle")}>
+            <SectionCard title={editId ? t("editEntryTitle") : t("newPurchaseTitle")}>
               <SelectPicker
                 label={t("supplierLabel")}
                 required
@@ -415,6 +510,7 @@ export function OperationsScreen() {
                     </Text>
                   </View>
                   <Text style={styles.txAmount}>{formatCurrency(p.totalCost)}</Text>
+                  <RowActions onEdit={() => startEditPurchase(p)} onDelete={() => { setDelError(""); setDelTarget({ kind: "purchases", id: p.id }); }} />
                 </View>
               ))
             )}
@@ -426,7 +522,7 @@ export function OperationsScreen() {
       {section === "labour" && (
         <>
           {showForm && (
-            <SectionCard title={t("newLabourTxTitle")}>
+            <SectionCard title={editId ? t("editEntryTitle") : t("newLabourTxTitle")}>
               <SelectPicker
                 label={t("labourerLabel")}
                 required
@@ -522,6 +618,7 @@ export function OperationsScreen() {
                   <Text style={styles.txAmount}>
                     {tx.amountGiven != null ? formatCurrency(tx.amountGiven) : "-"}
                   </Text>
+                  <RowActions onEdit={() => startEditLabour(tx)} onDelete={() => { setDelError(""); setDelTarget({ kind: "labour", id: tx.id }); }} />
                 </View>
               ))
             )}
@@ -533,7 +630,7 @@ export function OperationsScreen() {
       {section === "finishing" && (
         <>
           {showForm && (
-            <SectionCard title={t("newFinishingTxTitle")}>
+            <SectionCard title={editId ? t("editEntryTitle") : t("newFinishingTxTitle")}>
               <SelectPicker
                 label={t("finishingVendorLabel")}
                 required
@@ -549,8 +646,6 @@ export function OperationsScreen() {
                 onChange={(val) => {
                   setFVendorId(val);
                   const v = vendors.find((x) => x.id === val);
-                  const r = getEntityRate(v, rateKey(fType, fLen));
-                  setFRate(r != null ? String(r) : "");
                 }}
               />
               <ChipSelector
@@ -560,8 +655,6 @@ export function OperationsScreen() {
                 onChange={(val) => {
                   setFType(val);
                   const v = vendors.find((x) => x.id === fVendorId);
-                  const r = getEntityRate(v, rateKey(val, fLen));
-                  setFRate(r != null ? String(r) : "");
                 }}
               />
               <View style={styles.twoCol}>
@@ -587,7 +680,7 @@ export function OperationsScreen() {
                     keyboardType="number-pad"
                     returnKeyType="next"
                     blurOnSubmit={false}
-                    onSubmitEditing={() => fRateRef.current?.focus()}
+                    onSubmitEditing={() => fDateRef.current?.focus()}
                   />
                 </View>
               </View>
@@ -599,37 +692,18 @@ export function OperationsScreen() {
                   const len = parseInt(val);
                   setFLen(len);
                   const v = vendors.find((x) => x.id === fVendorId);
-                  const r = getEntityRate(v, rateKey(fType, len));
-                  setFRate(r != null ? String(r) : "");
                 }}
               />
-              <View style={styles.twoCol}>
-                <View style={{ flex: 1 }}>
-                  <InputField
-                    ref={fRateRef}
-                    label={t("ratePerChainLabel")}
-                    value={fRate}
-                    onChangeText={setFRate}
-                    keyboardType="decimal-pad"
-                    placeholder={t("optional")}
-                    returnKeyType="next"
-                    blurOnSubmit={false}
-                    onSubmitEditing={() => fDateRef.current?.focus()}
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <InputField
-                    ref={fDateRef}
-                    label={t("dateLabel")}
-                    required
-                    value={fDate}
-                    onChangeText={setFDate}
-                    returnKeyType="next"
-                    blurOnSubmit={false}
-                    onSubmitEditing={() => fNotesRef.current?.focus()}
-                  />
-                </View>
-              </View>
+              <InputField
+                ref={fDateRef}
+                label={t("dateLabel")}
+                required
+                value={fDate}
+                onChangeText={setFDate}
+                returnKeyType="next"
+                blurOnSubmit={false}
+                onSubmitEditing={() => fNotesRef.current?.focus()}
+              />
               <InputField
                 ref={fNotesRef}
                 label={t("notesLabel")}
@@ -661,6 +735,7 @@ export function OperationsScreen() {
                   <Text style={styles.txAmount}>
                     {tx.ratePerPiece != null ? `₹${Number(tx.ratePerPiece).toFixed(2)}` : "-"}
                   </Text>
+                  <RowActions onEdit={() => startEditFinishing(tx)} onDelete={() => { setDelError(""); setDelTarget({ kind: "finishing", id: tx.id }); }} />
                 </View>
               ))
             )}
@@ -672,7 +747,7 @@ export function OperationsScreen() {
       {section === "sales" && (
         <>
           {showForm && (
-            <SectionCard title={t("newSaleTitle")}>
+            <SectionCard title={editId ? t("editEntryTitle") : t("newSaleTitle")}>
               <SelectPicker
                 label={t("shopLabel")}
                 required
@@ -772,12 +847,72 @@ export function OperationsScreen() {
                     </Text>
                   </View>
                   <Text style={styles.txAmount}>{formatCurrency(s.totalAmount)}</Text>
+                  <RowActions onEdit={() => startEditSale(s)} onDelete={() => { setDelError(""); setDelTarget({ kind: "sales", id: s.id }); }} />
                 </View>
               ))
             )}
           </SectionCard>
         </>
       )}
+
+      {/* EXPENSES */}
+      {section === "expenses" && (
+        <>
+          {showForm && (
+            <SectionCard title={editId ? t("editEntryTitle") : t("newExpense")}>
+              <InputField
+                label={t("amountLabel")}
+                required
+                value={xAmount}
+                onChangeText={setXAmount}
+                keyboardType="decimal-pad"
+                placeholder="0.00"
+              />
+              <InputField
+                label={t("expenseNoteLabel")}
+                required
+                value={xNote}
+                onChangeText={setXNote}
+                placeholder={t("expenseNotePlaceholder")}
+              />
+              <InputField label={t("dateLabel")} required value={xDate} onChangeText={setXDate} returnKeyType="done" />
+              <PrimaryButton title={t("save")} onPress={submitExpense} loading={submitting} />
+            </SectionCard>
+          )}
+
+          <SectionCard
+            title={t("expensesTitle")}
+            subtitle={`${expenses.length} ${t("recordsSuffix")} · ${t("expensesTotalLabel")}: ${formatCurrency(expenses.reduce((a, x) => a + x.amount, 0))}`}
+          >
+            {expenses.length === 0 ? (
+              <EmptyState text={t("noExpensesYet")} />
+            ) : (
+              expenses.map((x, idx) => (
+                <View key={x.id} style={[styles.txRow, idx === expenses.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.txTitle}>{x.note}</Text>
+                    <Text style={styles.txSub}>{x.expenseDate}</Text>
+                  </View>
+                  <Text style={styles.txAmount}>{formatCurrency(x.amount)}</Text>
+                  <RowActions onEdit={() => startEditExpense(x)} onDelete={() => { setDelError(""); setDelTarget({ kind: "expenses", id: x.id }); }} />
+                </View>
+              ))
+            )}
+          </SectionCard>
+        </>
+      )}
+
+      <ConfirmDialog
+        open={delTarget !== null}
+        onClose={() => { setDelTarget(null); setDelError(""); }}
+        onConfirm={() => void executeDelete()}
+        title={t("deleteRecordTitle")}
+        description={t("cannotUndo")}
+        message={delTarget?.kind === "expenses" ? t("deleteExpenseMsg") : t("deleteEntryMsg")}
+        confirmLabel={t("delete")}
+        loading={deleting}
+        error={delError}
+      />
     </ScreenContainer>
   );
 }
@@ -796,5 +931,5 @@ const styles = StyleSheet.create({
   txTop: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 3 },
   txTitle: { fontSize: 14, fontWeight: "700", color: COLORS.navy },
   txSub: { fontSize: 12, color: COLORS.textMuted },
-  txAmount: { fontSize: 14, fontWeight: "800", color: COLORS.navy },
+  txAmount: { fontSize: 14, fontWeight: "800", color: COLORS.navy, flexShrink: 0 },
 });

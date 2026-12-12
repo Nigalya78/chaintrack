@@ -11,11 +11,13 @@ import { NumericInput } from "@/components/ui/NumericInput"
 import { S } from "@/lib/form-styles"
 import { Plus, X } from "lucide-react"
 import { useWebLanguage } from "@/lib/i18n"
+import { RowActions } from "@/components/ui/RowActions"
+import { ConfirmDelete } from "@/components/ui/ConfirmDelete"
 import { FINISH_LENGTHS, lengthLabel, rateKey } from "@/lib/chain-lengths"
 
 type ChainTypeItem = { id: string; code: string; name: string; chainsPerKg: number; active: boolean }
 type Vendor = { id: string; name: string; rateOt: number | string | null; rateMedium: number | string | null; rates?: Record<string, number> }
-type FinishingTx = { id: string; vendorName: string; chainType: string; chainsGiven: number; finishedChainsReceived: number; finishedLength?: number; ratePerPiece: number | string | null; transactionDate: string }
+type FinishingTx = { id: string; vendorId: string; notes?: string | null; vendorName: string; chainType: string; chainsGiven: number; finishedChainsReceived: number; finishedLength?: number; ratePerPiece: number | string | null; transactionDate: string }
 
 function getRate(v: Vendor | undefined, code: string): number | null {
   if (!v) return null
@@ -35,12 +37,14 @@ export default function FinishingTransactionsPage() {
   const [showForm, setShowForm] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState("")
-  const [f, setF] = useState({ vendorId: "", chainType: "OT", finishedLength: 24, chainsGiven: "0", finishedChainsReceived: "0", ratePerPiece: "", transactionDate: new Date().toISOString().slice(0, 10), notes: "" })
+  const [editId, setEditId] = useState<string | null>(null)
+  const [delRow, setDelRow] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [delError, setDelError] = useState("")
+  const [f, setF] = useState({ vendorId: "", chainType: "OT", finishedLength: 24, chainsGiven: "0", finishedChainsReceived: "0", transactionDate: new Date().toISOString().slice(0, 10), notes: "" })
 
   const activeTypes = chainTypes.filter(c => c.active)
   const typeNameMap = new Map(chainTypes.map(c => [c.code, c.name]))
-  const sel = vendors.find(v => v.id === f.vendorId)
-  const defaultRate = getRate(sel, rateKey(f.chainType, f.finishedLength))
 
   useEffect(() => { if (session?.user) load() }, [session])
 
@@ -58,9 +62,7 @@ export default function FinishingTransactionsPage() {
   }
 
   function handleVendorOrTypeChange(vendorId: string, chainType: string, finishedLength: number = f.finishedLength) {
-    const v = vendors.find(item => item.id === vendorId)
-    const rate = getRate(v, rateKey(chainType, finishedLength))
-    setF(p => ({ ...p, vendorId, chainType, finishedLength, ratePerPiece: rate != null ? String(rate) : "" }))
+    setF(p => ({ ...p, vendorId, chainType, finishedLength }))
   }
 
   async function submit(e: React.FormEvent) {
@@ -68,8 +70,8 @@ export default function FinishingTransactionsPage() {
     setError("")
     setSubmitting(true)
     try {
-      const res = await fetch("/api/finishing-transactions", {
-        method: "POST",
+      const res = await fetch(editId ? `/api/finishing-transactions/${editId}` : "/api/finishing-transactions", {
+        method: editId ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           vendorId: f.vendorId,
@@ -77,7 +79,6 @@ export default function FinishingTransactionsPage() {
           chainsGiven: parseInt(f.chainsGiven) || 0,
           finishedChainsReceived: parseInt(f.finishedChainsReceived) || 0,
           finishedLength: f.finishedLength,
-          ratePerPiece: f.ratePerPiece !== "" ? parseFloat(f.ratePerPiece) : null,
           transactionDate: f.transactionDate,
           notes: f.notes || null,
         }),
@@ -87,7 +88,8 @@ export default function FinishingTransactionsPage() {
         setError(d?.error || "Failed to save finishing transaction")
       } else {
         setShowForm(false)
-        setF(prev => ({ vendorId: "", chainType: prev.chainType, finishedLength: prev.finishedLength, chainsGiven: "0", finishedChainsReceived: "0", ratePerPiece: "", transactionDate: new Date().toISOString().slice(0, 10), notes: "" }))
+        setEditId(null)
+        setF(prev => ({ vendorId: "", chainType: prev.chainType, finishedLength: prev.finishedLength, chainsGiven: "0", finishedChainsReceived: "0", transactionDate: new Date().toISOString().slice(0, 10), notes: "" }))
         await load()
       }
     } catch {
@@ -97,17 +99,35 @@ export default function FinishingTransactionsPage() {
     }
   }
 
+  function startEdit(tx: FinishingTx) {
+    setError("")
+    setEditId(tx.id)
+    setF({ vendorId: tx.vendorId, chainType: tx.chainType, finishedLength: tx.finishedLength ?? 24, chainsGiven: String(tx.chainsGiven), finishedChainsReceived: String(tx.finishedChainsReceived), transactionDate: tx.transactionDate, notes: tx.notes ?? "" })
+    setShowForm(true)
+    window.scrollTo({ top: 0, behavior: "smooth" })
+  }
+
+  async function doDelete() {
+    if (!delRow) return
+    setDeleting(true); setDelError("")
+    const res = await fetch(`/api/finishing-transactions/${delRow}`, { method: "DELETE" })
+    const d = await res.json().catch(() => null)
+    if (!res.ok) setDelError(d?.error || "Failed to delete")
+    else { setDelRow(null); await load() }
+    setDeleting(false)
+  }
+
   if (loading) return <div className="p-6 text-sm text-[hsl(var(--foreground-muted))] animate-pulse">{t("loading")}</div>
 
   return (
     <div>
       <PageHeader title={t("finishingTxTitle")} subtitle={t("finishingTxSub")}
-        action={<Button variant="gold" size="sm" onClick={() => { setError(""); setShowForm(!showForm) }}>
+        action={<Button variant="gold" size="sm" onClick={() => { setError(""); if (showForm) { setEditId(null); setF(prev => ({ vendorId: "", chainType: prev.chainType, finishedLength: 24, chainsGiven: "0", finishedChainsReceived: "0", transactionDate: new Date().toISOString().slice(0, 10), notes: "" })) } setShowForm(!showForm) }}>
           {showForm ? <><X className="h-4 w-4"/>{t("cancel")}</> : <><Plus className="h-4 w-4"/>{t("add")}</>}
         </Button>} />
 
       {showForm && (
-        <Card title={t("newFinishingTx")} className="mb-4">
+        <Card title={editId ? t("edit") : t("newFinishingTx")} className="mb-4">
           <form onSubmit={submit} className="space-y-4">
             {error && <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{error}</div>}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -139,10 +159,6 @@ export default function FinishingTransactionsPage() {
                 </select>
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium">{t("ratePerChainLabel")}</label>
-                <NumericInput step="0.01" min={0} value={f.ratePerPiece} onChange={v => setF(p => ({ ...p, ratePerPiece: v }))} placeholder={defaultRate != null ? String(defaultRate) : t("optional")} />
-              </div>
-              <div className="space-y-1.5">
                 <label className="block text-sm font-medium">{t("dateLabel")}<span className="text-destructive ml-0.5">*</span></label>
                 <input type="date" required value={f.transactionDate} onChange={e => setF(p => ({ ...p, transactionDate: e.target.value }))} className={S.date} />
               </div>
@@ -158,10 +174,12 @@ export default function FinishingTransactionsPage() {
 
       <Card title={t("historyTitle")} subtitle={`${txs.length} ${t("recordsSuffix")}`}>
         <DataTable
-          columns={[t("colDate"), t("finishingVendorLabel"), t("colType"), t("chainsGivenLabel"), t("finishedReceivedLabel"), t("finishedLengthLabel"), t("ratePerChainLabel")]}
-          rows={txs.map(tx => [tx.transactionDate, tx.vendorName, typeNameMap.get(tx.chainType) || tx.chainType, tx.chainsGiven, tx.finishedChainsReceived, lengthLabel(tx.finishedLength ?? 24), tx.ratePerPiece != null ? `₹${Number(tx.ratePerPiece).toFixed(2)}` : "-"])}
+          columns={[t("colDate"), t("finishingVendorLabel"), t("colType"), t("chainsGivenLabel"), t("finishedReceivedLabel"), t("finishedLengthLabel"), t("ratePerChainLabel"), ""]}
+          rows={txs.map(tx => [tx.transactionDate, tx.vendorName, typeNameMap.get(tx.chainType) || tx.chainType, tx.chainsGiven, tx.finishedChainsReceived, lengthLabel(tx.finishedLength ?? 24), tx.ratePerPiece != null ? `₹${Number(tx.ratePerPiece).toFixed(2)}` : "-", <RowActions key={tx.id} onEdit={() => startEdit(tx)} onDelete={() => { setDelError(""); setDelRow(tx.id) }} />])}
         />
       </Card>
+
+      <ConfirmDelete open={delRow !== null} onClose={() => { setDelRow(null); setDelError("") }} onConfirm={doDelete} busy={deleting} error={delError} />
     </div>
   )
 }

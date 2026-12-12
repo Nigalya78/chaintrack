@@ -31,7 +31,7 @@ export function lengthSlots<T extends { code: string; name: string }>(types: T[]
       type: ct,
       length,
       key: rateKey(ct.code, length),
-      label: length === BASE_LENGTH ? ct.name : `${ct.name} ${lengthLabel(length)}`,
+      label: `${ct.name} ${lengthLabel(length)}`,
     }))
   )
 }

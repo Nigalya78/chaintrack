@@ -19,7 +19,7 @@ export function Card({ title, subtitle, children, className, action, noPadding }
       )}
     >
       {(title || action) && (
-        <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5 sm:py-3.5 border-b border-border/60 bg-[hsl(214,32%,17%)]">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 sm:px-5 sm:py-3.5 border-b border-border/60 bg-[hsl(214,32%,17%)]">
           <div className="min-w-0">
             <h2 className="text-[13px] sm:text-[14px] font-semibold text-white leading-tight truncate">
               {title}
@@ -28,7 +28,7 @@ export function Card({ title, subtitle, children, className, action, noPadding }
               <p className="text-[10px] sm:text-[11px] text-[hsl(214,15%,60%)] mt-0.5">{subtitle}</p>
             )}
           </div>
-          {action && <div className="shrink-0">{action}</div>}
+          {action && <div className="max-w-full">{action}</div>}
         </div>
       )}
       <div className={cn(!noPadding && "p-3 sm:p-4 lg:p-5")}>{children}</div>

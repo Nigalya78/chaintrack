@@ -11,10 +11,12 @@ import { NumericInput } from "@/components/ui/NumericInput"
 import { S } from "@/lib/form-styles"
 import { Plus, X } from "lucide-react"
 import { useWebLanguage } from "@/lib/i18n"
+import { RowActions } from "@/components/ui/RowActions"
+import { ConfirmDelete } from "@/components/ui/ConfirmDelete"
 
 type ChainTypeItem = { id: string; code: string; name: string; chainsPerKg: number; active: boolean }
 type Labourer = { id: string; name: string; rateOt: number | string | null; rateMedium: number | string | null; rates?: Record<string, number> }
-type LabourTx = { id: string; labourerName: string; chainType: string; chainsGiven: number; chainsReceived: number; ratePerPiece: number | string | null; amountGiven: number | string | null; transactionDate: string }
+type LabourTx = { id: string; labourerId: string; notes?: string | null; labourerName: string; chainType: string; chainsGiven: number; chainsReceived: number; ratePerPiece: number | string | null; amountGiven: number | string | null; transactionDate: string }
 
 function getRate(l: Labourer | undefined, code: string): number | null {
   if (!l) return null
@@ -34,6 +36,10 @@ export default function LabourTransactionsPage() {
   const [showForm, setShowForm] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState("")
+  const [editId, setEditId] = useState<string | null>(null)
+  const [delRow, setDelRow] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [delError, setDelError] = useState("")
   const [f, setF] = useState({ labourerId: "", chainType: "OT", chainsGiven: "0", chainsReceived: "0", transactionDate: new Date().toISOString().slice(0, 10), notes: "" })
 
   const activeTypes = chainTypes.filter(c => c.active)
@@ -62,8 +68,8 @@ export default function LabourTransactionsPage() {
     setError("")
     setSubmitting(true)
     try {
-      const res = await fetch("/api/labour-transactions", {
-        method: "POST",
+      const res = await fetch(editId ? `/api/labour-transactions/${editId}` : "/api/labour-transactions", {
+        method: editId ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           labourerId: f.labourerId,
@@ -79,6 +85,7 @@ export default function LabourTransactionsPage() {
         setError(d?.error || "Failed to save labour transaction")
       } else {
         setShowForm(false)
+        setEditId(null)
         setF(prev => ({ labourerId: "", chainType: prev.chainType, chainsGiven: "0", chainsReceived: "0", transactionDate: new Date().toISOString().slice(0, 10), notes: "" }))
         await load()
       }
@@ -89,17 +96,35 @@ export default function LabourTransactionsPage() {
     }
   }
 
+  function startEdit(tx: LabourTx) {
+    setError("")
+    setEditId(tx.id)
+    setF({ labourerId: tx.labourerId, chainType: tx.chainType, chainsGiven: String(tx.chainsGiven), chainsReceived: String(tx.chainsReceived), transactionDate: tx.transactionDate, notes: tx.notes ?? "" })
+    setShowForm(true)
+    window.scrollTo({ top: 0, behavior: "smooth" })
+  }
+
+  async function doDelete() {
+    if (!delRow) return
+    setDeleting(true); setDelError("")
+    const res = await fetch(`/api/labour-transactions/${delRow}`, { method: "DELETE" })
+    const d = await res.json().catch(() => null)
+    if (!res.ok) setDelError(d?.error || "Failed to delete")
+    else { setDelRow(null); await load() }
+    setDeleting(false)
+  }
+
   if (loading) return <div className="p-6 text-sm text-[hsl(var(--foreground-muted))] animate-pulse">{t("loading")}</div>
 
   return (
     <div>
       <PageHeader title={t("labourTxTitle")} subtitle={t("labourTxSub")}
-        action={<Button variant="gold" size="sm" onClick={() => { setError(""); setShowForm(!showForm) }}>
+        action={<Button variant="gold" size="sm" onClick={() => { setError(""); if (showForm) { setEditId(null); setF(prev => ({ labourerId: "", chainType: prev.chainType, chainsGiven: "0", chainsReceived: "0", transactionDate: new Date().toISOString().slice(0, 10), notes: "" })) } setShowForm(!showForm) }}>
           {showForm ? <><X className="h-4 w-4"/>{t("cancel")}</> : <><Plus className="h-4 w-4"/>{t("add")}</>}
         </Button>} />
 
       {showForm && (
-        <Card title={t("newLabourTx")} className="mb-4">
+        <Card title={editId ? t("edit") : t("newLabourTx")} className="mb-4">
           <form onSubmit={submit} className="space-y-4">
             {error && <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{error}</div>}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -146,10 +171,12 @@ export default function LabourTransactionsPage() {
 
       <Card title={t("historyTitle")} subtitle={`${txs.length} ${t("recordsSuffix")}`}>
         <DataTable
-          columns={[t("colDate"), t("labourerLabel"), t("colType"), t("chainsGivenLabel"), t("chainsReceivedLabel"), t("totalLabel")]}
-          rows={txs.map(tx => [tx.transactionDate, tx.labourerName, typeNameMap.get(tx.chainType) || tx.chainType, tx.chainsGiven, tx.chainsReceived, tx.amountGiven != null ? `₹${Number(tx.amountGiven).toLocaleString()}` : "-"])}
+          columns={[t("colDate"), t("labourerLabel"), t("colType"), t("chainsGivenLabel"), t("chainsReceivedLabel"), t("totalLabel"), ""]}
+          rows={txs.map(tx => [tx.transactionDate, tx.labourerName, typeNameMap.get(tx.chainType) || tx.chainType, tx.chainsGiven, tx.chainsReceived, tx.amountGiven != null ? `₹${Number(tx.amountGiven).toLocaleString()}` : "-", <RowActions key={tx.id} onEdit={() => startEdit(tx)} onDelete={() => { setDelError(""); setDelRow(tx.id) }} />])}
         />
       </Card>
+
+      <ConfirmDelete open={delRow !== null} onClose={() => { setDelRow(null); setDelError("") }} onConfirm={doDelete} busy={deleting} error={delError} />
     </div>
   )
 }

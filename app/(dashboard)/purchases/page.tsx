@@ -10,10 +10,12 @@ import { NumericInput } from "@/components/ui/NumericInput"
 import { S } from "@/lib/form-styles"
 import { Plus, X } from "lucide-react"
 import { useWebLanguage } from "@/lib/i18n"
+import { RowActions } from "@/components/ui/RowActions"
+import { ConfirmDelete } from "@/components/ui/ConfirmDelete"
 
 type ChainTypeItem = { id: string; code: string; name: string; chainsPerKg: number; active: boolean }
 type Supplier = { id: string; name: string }
-type Purchase = { id: string; supplierName: string; chainType: string; kilograms: number | string; packetCount: number; pricePerKg: number | string; totalCost: number | string; purchaseDate: string }
+type Purchase = { id: string; supplierId: string; supplierName: string; chainType: string; kilograms: number | string; packetCount: number; pricePerKg: number | string; totalCost: number | string; purchaseDate: string }
 
 export default function PurchasesPage() {
   const { data: session } = useSession()
@@ -25,6 +27,10 @@ export default function PurchasesPage() {
   const [showForm, setShowForm] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState("")
+  const [editId, setEditId] = useState<string | null>(null)
+  const [delRow, setDelRow] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [delError, setDelError] = useState("")
   const [f, setF] = useState({ supplierId: "", chainType: "OT", kilograms: "", pricePerKg: "", purchaseDate: new Date().toISOString().slice(0, 10) })
 
   const activeTypes = chainTypes.filter(c => c.active)
@@ -54,8 +60,8 @@ export default function PurchasesPage() {
     setError("")
     setSubmitting(true)
     try {
-      const res = await fetch("/api/purchases", {
-        method: "POST",
+      const res = await fetch(editId ? `/api/purchases/${editId}` : "/api/purchases", {
+        method: editId ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           supplierId: f.supplierId,
@@ -70,6 +76,7 @@ export default function PurchasesPage() {
         setError(d?.error || "Failed to save purchase")
       } else {
         setShowForm(false)
+        setEditId(null)
         setF(prev => ({ supplierId: "", chainType: prev.chainType, kilograms: "", pricePerKg: "", purchaseDate: new Date().toISOString().slice(0, 10) }))
         await load()
       }
@@ -80,17 +87,35 @@ export default function PurchasesPage() {
     }
   }
 
+  function startEdit(p: Purchase) {
+    setError("")
+    setEditId(p.id)
+    setF({ supplierId: p.supplierId, chainType: p.chainType, kilograms: String(Number(p.kilograms)), pricePerKg: String(Number(p.pricePerKg)), purchaseDate: p.purchaseDate })
+    setShowForm(true)
+    window.scrollTo({ top: 0, behavior: "smooth" })
+  }
+
+  async function doDelete() {
+    if (!delRow) return
+    setDeleting(true); setDelError("")
+    const res = await fetch(`/api/purchases/${delRow}`, { method: "DELETE" })
+    const d = await res.json().catch(() => null)
+    if (!res.ok) setDelError(d?.error || "Failed to delete")
+    else { setDelRow(null); await load() }
+    setDeleting(false)
+  }
+
   if (loading) return <div className="p-6 text-sm text-[hsl(var(--foreground-muted))] animate-pulse">{t("loading")}</div>
 
   return (
     <div>
       <PageHeader title={t("purchasesTitle")} subtitle={t("purchasesSub")}
-        action={<Button variant="gold" size="sm" onClick={() => { setError(""); setShowForm(!showForm) }}>
+        action={<Button variant="gold" size="sm" onClick={() => { setError(""); if (showForm) { setEditId(null); setF(prev => ({ supplierId: "", chainType: prev.chainType, kilograms: "", pricePerKg: "", purchaseDate: new Date().toISOString().slice(0, 10) })) } setShowForm(!showForm) }}>
           {showForm ? <><X className="h-4 w-4"/>{t("cancel")}</> : <><Plus className="h-4 w-4"/>{t("add")}</>}
         </Button>} />
 
       {showForm && (
-        <Card title={t("newPurchase")} className="mb-4">
+        <Card title={editId ? t("edit") : t("newPurchase")} className="mb-4">
           <form onSubmit={submit} className="space-y-4">
             {error && <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{error}</div>}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -136,10 +161,12 @@ export default function PurchasesPage() {
 
       <Card title={t("purchaseHistory")} subtitle={`${purchases.length} ${t("recordsSuffix")}`}>
         <DataTable
-          columns={[t("colDate"), t("supplierLabel"), t("colType"), t("kg"), t("chains"), t("totalLabel")]}
-          rows={purchases.map(p => [p.purchaseDate, p.supplierName, typeNameMap.get(p.chainType) || p.chainType, Number(p.kilograms).toFixed(3), p.packetCount.toLocaleString(), `₹${Number(p.totalCost).toLocaleString()}`])}
+          columns={[t("colDate"), t("supplierLabel"), t("colType"), t("kg"), t("chains"), t("totalLabel"), ""]}
+          rows={purchases.map(p => [p.purchaseDate, p.supplierName, typeNameMap.get(p.chainType) || p.chainType, Number(p.kilograms).toFixed(3), p.packetCount.toLocaleString(), `₹${Number(p.totalCost).toLocaleString()}`, <RowActions key={p.id} onEdit={() => startEdit(p)} onDelete={() => { setDelError(""); setDelRow(p.id) }} />])}
         />
       </Card>
+
+      <ConfirmDelete open={delRow !== null} onClose={() => { setDelRow(null); setDelError("") }} onConfirm={doDelete} busy={deleting} error={delError} />
     </div>
   )
 }

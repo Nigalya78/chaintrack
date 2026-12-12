@@ -35,6 +35,14 @@ export async function DELETE(
       if (!existing) {
         return NextResponse.json({ error: "Supplier not found" }, { status: 404 })
       }
+      const used = await prisma.purchase.count({ where: { supplierId: id, businessId: business.id } })
+      if (used > 0) {
+        return NextResponse.json(
+          { error: "Cannot delete: this supplier has " + used + " recorded transaction(s). Deleting would erase that history and break your stock and totals." },
+          { status: 409 }
+        )
+      }
+
       await prisma.supplier.delete({ where: { id } })
       return NextResponse.json({ success: true })
     } else if (type === "FINISHING") {
@@ -44,6 +52,14 @@ export async function DELETE(
       if (!existing) {
         return NextResponse.json({ error: "Finishing vendor not found" }, { status: 404 })
       }
+      const used = await prisma.finishingTransaction.count({ where: { vendorId: id, businessId: business.id } })
+      if (used > 0) {
+        return NextResponse.json(
+          { error: "Cannot delete: this vendor has " + used + " recorded transaction(s). Deleting would erase that history and break your stock and totals." },
+          { status: 409 }
+        )
+      }
+
       await prisma.finishingVendor.delete({ where: { id } })
       return NextResponse.json({ success: true })
     } else {

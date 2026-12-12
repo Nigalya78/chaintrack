@@ -1,4 +1,5 @@
 import { lengthSlots } from "../lib/lengths";
+import { PeopleTotals } from "../components/Reports";
 import React, { useCallback, useRef, useState } from "react";
 import { Keyboard, StyleSheet, Text, TextInput, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
@@ -155,6 +156,13 @@ export function DirectoryScreen() {
           await mobileApi.createLabourer({ name: fName, phone: fPhone, rates });
         }
       } else if (kind === "vendors") {
+        if (fVendorType === "FINISHING" && !chainTypes.some((ct) => ct.active && rates[ct.code] !== undefined)) {
+          const msg = t("finishingRateRequired");
+          if (isEdit) setEditError(msg);
+          else setError(msg);
+          setSaving(false);
+          return;
+        }
         if (isEdit && editId) {
           await mobileApi.updateVendor(editId, {
             type: fVendorType,
@@ -385,6 +393,9 @@ export function DirectoryScreen() {
           <PrimaryButton title={t("save")} onPress={() => void handleSave(false)} loading={saving} />
         </SectionCard>
       )}
+
+      {tab === "labourers" && <PeopleTotals kind="labourers" chainTypes={chainTypes} />}
+      {tab === "vendors" && <PeopleTotals kind="vendors" chainTypes={chainTypes} />}
 
       {tab === "labourers" && (
         <SectionCard title={t("statLabourers")} subtitle={`${labourers.length} ${t("workersSuffix")}`}>

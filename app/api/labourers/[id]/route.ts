@@ -34,6 +34,14 @@ export async function DELETE(
       return NextResponse.json({ error: "Labourer not found" }, { status: 404 })
     }
 
+    const used = await prisma.labourTransaction.count({ where: { labourerId: id, businessId: business.id } })
+    if (used > 0) {
+      return NextResponse.json(
+        { error: "Cannot delete: this labourer has " + used + " recorded transaction(s). Deleting would erase that history and break your stock and totals." },
+        { status: 409 }
+      )
+    }
+
     await prisma.labourer.delete({ where: { id } })
     return NextResponse.json({ success: true })
   } catch (error) {

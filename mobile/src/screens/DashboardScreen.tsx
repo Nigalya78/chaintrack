@@ -8,6 +8,7 @@ import { mobileApi } from "../lib/api";
 import { COLORS, formatCompactCurrency, formatCurrency } from "../theme";
 import type { DashboardStats } from "../types";
 import { ErrorBanner, ScreenContainer, SectionCard, StatTile } from "../components/ui";
+import { MonthlyReportCard } from "../components/Reports";
 
 const DIST_COLORS = [COLORS.gold, COLORS.navy, COLORS.blue, COLORS.emerald, COLORS.violet, COLORS.orange];
 
@@ -198,6 +199,8 @@ export function DashboardScreen() {
               })}
             </View>
           </SectionCard>
+
+          <MonthlyReportCard />
 
           <SectionCard title={t("chainDistTitle")} subtitle={t("chainDistSub")}>
             <View style={styles.distWrap}>

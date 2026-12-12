@@ -9,7 +9,7 @@ import { useWebLanguage, WebLanguageToggle } from "@/lib/i18n"
 
 export default function ForgotPasswordPage() {
   const { t } = useWebLanguage()
-  const [formData, setFormData] = useState({ email: "", newPassword: "", confirmPassword: "" })
+  const [formData, setFormData] = useState({ email: "", phone: "", newPassword: "", confirmPassword: "" })
   const [isLoading, setIsLoading] = useState(false)
   const [success, setSuccess] = useState(false)
   const [error, setError] = useState("")
@@ -23,7 +23,7 @@ export default function ForgotPasswordPage() {
     try {
       const res = await fetch("/api/forgot-password", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: formData.email, newPassword: formData.newPassword }),
+        body: JSON.stringify({ email: formData.email, phone: formData.phone, newPassword: formData.newPassword }),
       })
       const data = await res.json()
       if (!res.ok) setError(data.error || "Something went wrong.")
@@ -73,6 +73,10 @@ export default function ForgotPasswordPage() {
                 <div className="space-y-1.5">
                   <label className="block text-sm font-medium">{t("emailLabel")}</label>
                   <Input type="email" required value={formData.email} onChange={e => setFormData(p => ({ ...p, email: e.target.value }))} placeholder="your@email.com" disabled={isLoading} />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-sm font-medium">{t("phoneLabel")}</label>
+                  <Input type="tel" required value={formData.phone} onChange={e => setFormData(p => ({ ...p, phone: e.target.value }))} placeholder="Registered phone number" disabled={isLoading} />
                 </div>
                 <div className="space-y-1.5">
                   <label className="block text-sm font-medium">{t("newPasswordLabel")}</label>

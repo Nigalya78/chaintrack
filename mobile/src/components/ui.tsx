@@ -282,30 +282,40 @@ export function SegmentedTabs<T extends string>({
   value: T;
   onChange: (key: T) => void;
 }) {
-  return (
-    <View style={styles.segmentWrap}>
-      {tabs.map((t) => {
-        const active = value === t.key;
-        return (
-          <TouchableOpacity
-            key={t.key}
-            onPress={() => onChange(t.key)}
-            style={[styles.segBtn, active && styles.segBtnActive]}
-            activeOpacity={0.85}
-          >
-            <Text
-              style={[styles.segText, active && styles.segTextActive]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.76}
-            >
-              {t.label}
-            </Text>
-          </TouchableOpacity>
-        );
-      })}
-    </View>
-  );
+  // With many tabs (e.g. 5 in Tamil on a small phone) let the bar scroll sideways
+  // instead of squeezing every label into an unreadable size.
+  const scrollable = tabs.length > 4;
+  const buttons = tabs.map((t) => {
+    const active = value === t.key;
+    return (
+      <TouchableOpacity
+        key={t.key}
+        onPress={() => onChange(t.key)}
+        style={[styles.segBtn, scrollable && { flex: 0, paddingHorizontal: 16, minWidth: 84 }, active && styles.segBtnActive]}
+        activeOpacity={0.85}
+      >
+        <Text
+          style={[styles.segText, active && styles.segTextActive]}
+          numberOfLines={1}
+          adjustsFontSizeToFit={!scrollable}
+          minimumFontScale={0.76}
+        >
+          {t.label}
+        </Text>
+      </TouchableOpacity>
+    );
+  });
+
+  if (scrollable) {
+    return (
+      <View style={styles.segmentWrap}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 4 }}>
+          {buttons}
+        </ScrollView>
+      </View>
+    );
+  }
+  return <View style={styles.segmentWrap}>{buttons}</View>;
 }
 
 export function PageTitleRow({

@@ -19,6 +19,9 @@ import type {
   Supplier,
   TypeBalance,
   Vendor,
+  Expense,
+  PersonTotals,
+  MonthlyReport,
 } from "../types";
 
 const TOKEN_KEY = "chaintrack_auth_token";
@@ -144,7 +147,7 @@ export const mobileApi = {
     password: string;
     confirmPassword: string;
   }) => request<AuthResponse>("/api/mobile/register", { method: "POST", body: JSON.stringify(body) }),
-  forgotPassword: (body: { email: string; newPassword: string }) =>
+  forgotPassword: (body: { email: string; phone: string; newPassword: string }) =>
     request<{ success: boolean }>("/api/forgot-password", { method: "POST", body: JSON.stringify(body) }),
 
   completeSetup: (body: Record<string, unknown>) =>
@@ -191,6 +194,34 @@ export const mobileApi = {
     transactionDate: string;
     notes?: string | null;
   }) => request("/api/labour-transactions", { method: "POST", body: JSON.stringify(body) }),
+
+  updatePurchase: (id: string, body: Record<string, unknown>) =>
+    request(`/api/purchases/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  deletePurchase: (id: string) => request<{ success: boolean }>(`/api/purchases/${id}`, { method: "DELETE" }),
+  updateLabourTransaction: (id: string, body: Record<string, unknown>) =>
+    request(`/api/labour-transactions/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  deleteLabourTransaction: (id: string) => request<{ success: boolean }>(`/api/labour-transactions/${id}`, { method: "DELETE" }),
+  updateFinishingTransaction: (id: string, body: Record<string, unknown>) =>
+    request(`/api/finishing-transactions/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  deleteFinishingTransaction: (id: string) => request<{ success: boolean }>(`/api/finishing-transactions/${id}`, { method: "DELETE" }),
+  updateSale: (id: string, body: Record<string, unknown>) =>
+    request(`/api/sales/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  deleteSale: (id: string) => request<{ success: boolean }>(`/api/sales/${id}`, { method: "DELETE" }),
+
+  listExpenses: () => request<Expense[]>("/api/expenses"),
+  createExpense: (body: { amount: number; note: string; expenseDate: string }) =>
+    request<Expense>("/api/expenses", { method: "POST", body: JSON.stringify(body) }),
+  updateExpense: (id: string, body: { amount: number; note: string; expenseDate: string }) =>
+    request<Expense>(`/api/expenses/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  deleteExpense: (id: string) => request<{ success: boolean }>(`/api/expenses/${id}`, { method: "DELETE" }),
+
+  getPeopleSummary: (kind: "labourers" | "vendors", from?: string, to?: string) => {
+    const q = new URLSearchParams({ kind });
+    if (from) q.set("from", from);
+    if (to) q.set("to", to);
+    return request<PersonTotals[]>(`/api/people-summary?${q.toString()}`);
+  },
+  getMonthlyReport: () => request<MonthlyReport>("/api/monthly-revenue"),
 
   listFinishingTransactions: () => request<FinishingTransaction[]>("/api/finishing-transactions"),
   createFinishingTransaction: (body: {

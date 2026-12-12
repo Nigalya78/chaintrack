@@ -109,17 +109,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Vendor not found" }, { status: 404 })
     }
 
+    // The finishing rate is set on the vendor (per chain type and length), not per entry.
     const vendorRates = extractRates(vendor)
-    const defaultRate = vendorRates[rateKey(chainTypeRow.code, finishedLength)]
-    const ratePerPiece =
-      body.ratePerPiece !== undefined && body.ratePerPiece !== null && body.ratePerPiece !== ""
-        ? Number(body.ratePerPiece)
-        : defaultRate !== undefined && defaultRate !== null
-        ? Number(defaultRate)
-        : null
+    const rateValue = vendorRates[rateKey(chainTypeRow.code, finishedLength)]
+    const ratePerPiece = rateValue !== undefined && rateValue !== null ? Number(rateValue) : null
 
-    if (ratePerPiece !== null && (!Number.isFinite(ratePerPiece) || ratePerPiece < 0)) {
-      return NextResponse.json({ error: "Rate per piece must be 0 or greater" }, { status: 400 })
+    if (finishedChainsReceived > 0 && ratePerPiece === null) {
+      return NextResponse.json(
+        {
+          error: `Finishing rate is missing for ${chainTypeRow.name}${finishedLength === 24 ? "" : ` ${finishedLength}"`}. Set it on the vendor first.`,
+        },
+        { status: 400 }
+      )
     }
 
     const chainInventoryType = `CHAIN_${chainTypeRow.code}`

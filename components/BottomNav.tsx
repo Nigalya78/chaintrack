@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import {
   LayoutDashboard, ShoppingCart, Hammer, Sparkles,
-  DollarSign, Package, Users, Truck, Store, SlidersHorizontal,
+  DollarSign, Package, Users, Truck, Store, SlidersHorizontal, Wallet, BarChart3,
 } from "lucide-react";
 
 const NAV = [
@@ -14,6 +14,8 @@ const NAV = [
   { name: "Labour",    href: "/labour-transactions",    icon: Hammer },
   { name: "Finishing", href: "/finishing-transactions", icon: Sparkles },
   { name: "Sales",     href: "/sales",                  icon: DollarSign },
+  { name: "Expenses",  href: "/expenses",               icon: Wallet },
+  { name: "Report",    href: "/reports",                icon: BarChart3 },
   { name: "Inventory", href: "/inventory",              icon: Package },
   { name: "Labourers", href: "/labour",                 icon: Users },
   { name: "Vendors",   href: "/vendors",                icon: Truck },

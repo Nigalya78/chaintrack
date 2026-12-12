@@ -49,6 +49,7 @@ model Business {
   labourOpeningBalances LabourOpeningBalance[]
   finishingOpeningBalances FinishingOpeningBalance[]
   chainTypes          ChainType[]
+  expenses            Expense[]
 }
 
 model ChainType {
@@ -272,6 +273,17 @@ model Adjustment {
   quantity    Decimal  @db.Decimal(15, 3)
   reason      String
   adjustmentDate DateTime
+  createdAt   DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+}
+
+model Expense {
+  id          String   @id @default(cuid())
+  businessId  String
+  amount      Decimal  @db.Decimal(14, 2)
+  note        String
+  expenseDate DateTime
   createdAt   DateTime @default(now())
 
   business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)

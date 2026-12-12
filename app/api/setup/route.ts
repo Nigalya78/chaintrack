@@ -115,9 +115,20 @@ export async function POST(request: Request) {
         })
       }
 
+      // Re-running the wizard must not create duplicates of people already added.
+      const existingLabourers = new Set(
+        (await tx.labourer.findMany({ where: { businessId: business.id }, select: { name: true } })).map((l) => l.name.trim().toLowerCase())
+      )
+      const existingVendors = new Set(
+        (await tx.finishingVendor.findMany({ where: { businessId: business.id }, select: { name: true } })).map((v) => v.name.trim().toLowerCase())
+      )
+
       for (const labourer of labourers) {
         const name = typeof labourer?.name === "string" ? labourer.name.trim() : ""
         if (!name) continue
+
+        if (existingLabourers.has(name.toLowerCase())) continue
+        existingLabourers.add(name.toLowerCase())
 
         const rateData = buildRatesPayload(labourer)
         const createdLabourer = await tx.labourer.create({
@@ -149,6 +160,9 @@ export async function POST(request: Request) {
       for (const vendor of vendors) {
         const name = typeof vendor?.name === "string" ? vendor.name.trim() : ""
         if (!name) continue
+
+        if (existingVendors.has(name.toLowerCase())) continue
+        existingVendors.add(name.toLowerCase())
 
         const rateData = buildRatesPayload(vendor)
         const createdVendor = await tx.finishingVendor.create({

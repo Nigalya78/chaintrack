@@ -20,7 +20,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Business not found" }, { status: 404 })
     }
 
-    const [sales, labourTxs, purchases, finishingTxs] = await Promise.all([
+    const [sales, labourTxs, purchases, finishingTxs, expenses] = await Promise.all([
       prisma.sale.findMany({
         where: { businessId: business.id },
         select: { totalAmount: true, saleDate: true },
@@ -37,6 +37,10 @@ export async function GET(request: Request) {
         where: { businessId: business.id },
         select: { ratePerPiece: true, finishedChainsReceived: true, transactionDate: true },
       }),
+      prisma.expense.findMany({
+        where: { businessId: business.id },
+        select: { amount: true, expenseDate: true },
+      }),
     ])
 
     type MonthBucket = {
@@ -46,6 +50,7 @@ export async function GET(request: Request) {
       labourAmount: number
       purchaseAmount: number
       finishingAmount: number
+      expenseAmount: number
       profit: number
     }
 
@@ -56,7 +61,7 @@ export async function GET(request: Request) {
       const key = `${year}-${month}`
       let b = buckets.get(key)
       if (!b) {
-        b = { year, month, revenue: 0, labourAmount: 0, purchaseAmount: 0, finishingAmount: 0, profit: 0 }
+        b = { year, month, revenue: 0, labourAmount: 0, purchaseAmount: 0, finishingAmount: 0, expenseAmount: 0, profit: 0 }
         buckets.set(key, b)
       }
       return b
@@ -94,6 +99,13 @@ export async function GET(request: Request) {
       b.finishingAmount += rate * f.finishedChainsReceived
     }
 
+    let totalExpenses = 0
+    for (const e of expenses) {
+      const amt = Number(e.amount) || 0
+      totalExpenses += amt
+      getBucket(e.expenseDate).expenseAmount += amt
+    }
+
     const monthlyBreakdown = Array.from(buckets.values())
       .map((b) => ({
         ...b,
@@ -101,13 +113,15 @@ export async function GET(request: Request) {
         labourAmount: Number(b.labourAmount.toFixed(2)),
         purchaseAmount: Number(b.purchaseAmount.toFixed(2)),
         finishingAmount: Number(b.finishingAmount.toFixed(2)),
-        profit: Number((b.revenue - (b.labourAmount + b.purchaseAmount + b.finishingAmount)).toFixed(2)),
+        expenseAmount: Number(b.expenseAmount.toFixed(2)),
+        profit: Number((b.revenue - (b.labourAmount + b.purchaseAmount + b.finishingAmount + b.expenseAmount)).toFixed(2)),
       }))
       .sort((a, b) => (b.year !== a.year ? b.year - a.year : b.month - a.month))
 
     return NextResponse.json({
       totalRevenue: Number(totalRevenue.toFixed(2)),
       currentMonthRevenue: Number(currentMonthRevenue.toFixed(2)),
+      totalExpenses: Number(totalExpenses.toFixed(2)),
       monthlyBreakdown,
     })
   } catch (error) {
