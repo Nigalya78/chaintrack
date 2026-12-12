@@ -517,7 +517,7 @@ export function OperationsScreen() {
                 label={t("labourerLabel")}
                 required
                 placeholder={t("selectLabourerPlaceholder")}
-                options={labourers.map((l) => ({
+                options={labourers.filter((x) => x.active !== false || x.id === lId).map((l) => ({
                   label: l.name,
                   value: l.id,
                   subtitle: activeTypes
@@ -616,7 +616,7 @@ export function OperationsScreen() {
                 label={t("finishingVendorLabel")}
                 required
                 placeholder={t("selectVendorPlaceholder")}
-                options={vendors.map((v) => ({
+                options={vendors.filter((x) => x.active !== false || x.id === fVendorId).map((v) => ({
                   label: v.name,
                   value: v.id,
                   subtitle: activeTypes
@@ -724,7 +724,7 @@ export function OperationsScreen() {
                 label={t("shopLabel")}
                 required
                 placeholder={t("selectShopPlaceholder")}
-                options={shops.map((s) => ({
+                options={shops.filter((x) => x.active !== false || x.id === sShopId).map((s) => ({
                   label: s.name,
                   value: s.id,
                   subtitle: s.area || s.phone || undefined,
