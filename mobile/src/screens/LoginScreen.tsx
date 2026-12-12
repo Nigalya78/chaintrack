@@ -94,7 +94,7 @@ export function LoginScreen({ navigation }: Props) {
 
         <View style={[styles.brandWrap, keyboardVisible && styles.brandWrapCompact]}>
           <Text style={[styles.brandTitle, keyboardVisible && { fontSize: 18 }]}>
-            Chain<Text style={{ color: COLORS.gold }}>Track</Text>
+            Forge<Text style={{ color: COLORS.gold }}>OS</Text>
           </Text>
           {!keyboardVisible && (
             <Text style={styles.brandSubtitle}>{t("brandSubtitle")}</Text>

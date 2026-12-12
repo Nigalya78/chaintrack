@@ -27,7 +27,7 @@ function BrandTitle({ subtitle }: { subtitle?: string }) {
   return (
     <View>
       <Text style={{ color: "#FFFFFF", fontSize: 16, fontWeight: "800" }}>
-        Chain<Text style={{ color: COLORS.gold }}>Track</Text>
+        Forge<Text style={{ color: COLORS.gold }}>OS</Text>
       </Text>
       {subtitle ? (
         <Text style={{ color: "#9AA8BA", fontSize: 10 }} numberOfLines={1}>
@@ -100,7 +100,7 @@ export function AppNavigator() {
         }}
       >
         <Text style={{ fontSize: 24, fontWeight: "800", color: COLORS.navy }}>
-          Chain<Text style={{ color: COLORS.gold }}>Track</Text>
+          Forge<Text style={{ color: COLORS.gold }}>OS</Text>
         </Text>
         <ActivityIndicator size="large" color={COLORS.gold} />
       </View>

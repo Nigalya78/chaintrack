@@ -108,7 +108,7 @@ export function RegisterScreen({ navigation }: Props) {
           </TouchableOpacity>
           <View style={styles.brandInline}>
             <Text style={styles.brandTitle}>
-              Chain<Text style={{ color: COLORS.gold }}>Track</Text>
+              Forge<Text style={{ color: COLORS.gold }}>OS</Text>
             </Text>
           </View>
           <LanguageToggle compact />
