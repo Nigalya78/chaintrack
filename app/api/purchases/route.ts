@@ -28,7 +28,7 @@ export async function GET(request: Request) {
           select: { name: true },
         },
       },
-      orderBy: { purchaseDate: "desc" },
+      orderBy: [{ purchaseDate: "desc" }, { createdAt: "desc" }, { id: "desc" }],
     })
 
     const data = purchases.map((p) => ({

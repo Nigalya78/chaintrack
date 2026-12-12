@@ -29,7 +29,7 @@ export async function GET(request: Request) {
           select: { name: true },
         },
       },
-      orderBy: { saleDate: "desc" },
+      orderBy: [{ saleDate: "desc" }, { createdAt: "desc" }, { id: "desc" }],
     })
 
     const data = sales.map((s) => ({

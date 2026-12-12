@@ -23,7 +23,7 @@ export async function GET(request: Request) {
 
     const vendors = await prisma.finishingVendor.findMany({
       where: { businessId: business.id },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { name: "asc" }, { id: "asc" }],
     })
 
     return NextResponse.json(

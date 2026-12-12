@@ -23,7 +23,7 @@ export async function GET(request: Request) {
 
     const labourers = await prisma.labourer.findMany({
       where: { businessId: business.id },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { name: "asc" }, { id: "asc" }],
     })
 
     return NextResponse.json(

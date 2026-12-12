@@ -24,7 +24,7 @@ export async function GET(request: Request) {
 
     const adjustments = await prisma.adjustment.findMany({
       where: { businessId: business.id },
-      orderBy: { adjustmentDate: "desc" },
+      orderBy: [{ adjustmentDate: "desc" }, { createdAt: "desc" }, { id: "desc" }],
     })
 
     const data = adjustments.map((a) => ({

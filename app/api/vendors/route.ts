@@ -30,7 +30,7 @@ export async function GET(request: Request) {
           phone: true,
           area: true,
         },
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ createdAt: "desc" }, { name: "asc" }, { id: "asc" }],
       }),
       prisma.finishingVendor.findMany({
         where: { businessId: business.id },
@@ -43,7 +43,7 @@ export async function GET(request: Request) {
           rateMedium: true,
           rates: true,
         },
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ createdAt: "desc" }, { name: "asc" }, { id: "asc" }],
       }),
     ])
 

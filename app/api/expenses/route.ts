@@ -10,7 +10,7 @@ export async function GET(request: Request) {
     if ("error" in r) return r.error
     const rows = await prisma.expense.findMany({
       where: { businessId: r.business.id, ...(dateRangeFilter(request) ? { expenseDate: dateRangeFilter(request) } : {}) },
-      orderBy: [{ expenseDate: "desc" }, { createdAt: "desc" }],
+      orderBy: [{ expenseDate: "desc" }, { createdAt: "desc" }, { id: "desc" }],
     })
     return NextResponse.json(
       rows.map((e) => ({ id: e.id, amount: Number(e.amount), note: e.note, expenseDate: e.expenseDate.toISOString().slice(0, 10) }))
