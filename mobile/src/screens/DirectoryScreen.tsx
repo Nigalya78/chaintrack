@@ -432,7 +432,7 @@ export function DirectoryScreen() {
           ) : (
             labTotals.apply(labourers).map((item, idx, shown) => (
               <View key={item.id} style={[styles.row, idx === shown.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
-                {/* Tap the labourer to show or hide prices and phone number. */}
+                {/* Tap the labourer to show or hide returned chains, prices and phone number. */}
                 <TouchableOpacity
                   style={{ flex: 1 }}
                   activeOpacity={0.7}
@@ -442,11 +442,10 @@ export function DirectoryScreen() {
                     <Text style={styles.rowTitle}>{item.name}</Text>
                     {item.active === false ? <Badge label={t("inactive")} tone="muted" /> : null}
                   </View>
-                  <Text style={styles.rowSub}>
-                    {t("returnedLabel")}: {formatCounts(chainTypes, item.returned)} | {t("pendingLabel")}: {formatCounts(chainTypes, item.pending)}
-                  </Text>
+                  <Text style={styles.rowSub}>{t("pendingLabel")}: {formatCounts(chainTypes, item.pending)}</Text>
                   {phoneFor === item.id ? (
                     <>
+                      <Text style={styles.rowSub}>{t("returnedLabel")}: {formatCounts(chainTypes, item.returned)}</Text>
                       <Text style={styles.rowSub}>{formatRatesSummary(chainTypes, item, t("noRatesSet"), false)}</Text>
                       <Text style={styles.rowPhone}>{item.phone || t("noPhone")}</Text>
                     </>
@@ -484,11 +483,13 @@ export function DirectoryScreen() {
                     {"active" in item && item.active === false ? <Badge label={t("inactive")} tone="muted" /> : null}
                   </View>
                   <Text style={styles.rowSub}>
-                    {t("returnedLabel")}: {formatCounts(chainTypes, "returned" in item ? item.returned : undefined)} | {t("pendingLabel")}:{" "}
-                    {formatCounts(chainTypes, "pending" in item ? item.pending : undefined)}
+                    {t("pendingLabel")}: {formatCounts(chainTypes, "pending" in item ? item.pending : undefined)}
                   </Text>
                   {phoneFor === item.id ? (
                     <>
+                      <Text style={styles.rowSub}>
+                        {t("returnedLabel")}: {formatCounts(chainTypes, "returned" in item ? item.returned : undefined)}
+                      </Text>
                       <Text style={styles.rowSub}>
                         {[item.area, formatRatesSummary(chainTypes, item, t("noRatesSet"))].filter(Boolean).join(" · ")}
                       </Text>

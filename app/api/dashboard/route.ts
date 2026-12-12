@@ -42,7 +42,7 @@ export async function GET(request: Request) {
         _sum: { totalAmount: true },
       }),
       prisma.labourer.count({
-        where: { businessId: business.id },
+        where: { businessId: business.id, active: true },
       }),
       prisma.supplier.count({
         where: { businessId: business.id },

@@ -81,25 +81,6 @@ export function DashboardScreen() {
 
           <View style={styles.gridRow}>
             <StatTile
-              label={t("statPurchases")}
-              value={formatCompactCurrency(stats.totalPurchases)}
-              sub={t("statRawMaterial")}
-              icon="bag-outline"
-              accentBg={COLORS.orangeSoft}
-              iconColor={COLORS.orange}
-            />
-            <StatTile
-              label={t("statSales")}
-              value={formatCompactCurrency(stats.totalSales)}
-              sub={t("statRevenue")}
-              icon="trending-up-outline"
-              accentBg={COLORS.emeraldSoft}
-              iconColor={COLORS.emerald}
-            />
-          </View>
-
-          <View style={styles.gridRow}>
-            <StatTile
               label={t("statLabourers")}
               value={stats.totalLabourers}
               sub={t("statWorkforce")}
@@ -234,6 +215,25 @@ export function DashboardScreen() {
               {t("totalRevenueRecorded")}: {formatCurrency(stats.totalSales)}
             </Text>
           </SectionCard>
+
+          <View style={styles.gridRow}>
+            <StatTile
+              label={t("statPurchases")}
+              value={formatCompactCurrency(stats.totalPurchases)}
+              sub={t("statRawMaterial")}
+              icon="bag-outline"
+              accentBg={COLORS.orangeSoft}
+              iconColor={COLORS.orange}
+            />
+            <StatTile
+              label={t("statSales")}
+              value={formatCompactCurrency(stats.totalSales)}
+              sub={t("statRevenue")}
+              icon="trending-up-outline"
+              accentBg={COLORS.emeraldSoft}
+              iconColor={COLORS.emerald}
+            />
+          </View>
         </>
       )}
 
