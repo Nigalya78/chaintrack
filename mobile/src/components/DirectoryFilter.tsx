@@ -322,15 +322,10 @@ export function PersonTotalsLines({ ctl, id, chainTypes }: { ctl: DirectoryFilte
   function line(code: string): string {
     const x = p?.byType[code] ?? {};
     if (p?.type === "SHOP") {
-      const split = (x.sold24 ?? 0) > 0 || (x.sold30 ?? 0) > 0 ? ` (24": ${n(x.sold24)} · 30": ${n(x.sold30)})` : "";
-      return `${t("soldCol")} ${n(x.sold)}${split}`;
+      return `${t("soldCol")} ${n(x.sold)}`;
     }
     if (ctl.kind === "suppliers" || p?.type === "SUPPLIER") return `${(x.kg ?? 0).toFixed(3)} ${t("kg")}`;
-    const split =
-      p?.type === "FINISHING" && ((x.received24 ?? 0) > 0 || (x.received30 ?? 0) > 0)
-        ? ` (24": ${n(x.received24)} · 30": ${n(x.received30)})`
-        : "";
-    return `${t("givenCol")} ${n(x.given)} · ${t("receivedCol")} ${n(x.received)}${split}`;
+    return `${t("givenCol")} ${n(x.given)} · ${t("receivedCol")} ${n(x.received)}`;
   }
 
   return (

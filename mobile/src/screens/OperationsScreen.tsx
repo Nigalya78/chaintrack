@@ -1,4 +1,3 @@
-import { FINISH_LENGTHS, lengthLabel, rateKey } from "../lib/lengths";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Keyboard, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRoute } from "@react-navigation/native";
@@ -102,7 +101,6 @@ export function OperationsScreen() {
   const [fType, setFType] = useState("OT");
   const [fGiven, setFGiven] = useState("0");
   const [fRecv, setFRecv] = useState("0");
-  const [fLen, setFLen] = useState(24);
   const [fDate, setFDate] = useState(todayISO());
   const [fNotes, setFNotes] = useState("");
 
@@ -110,7 +108,6 @@ export function OperationsScreen() {
   const [sShopId, setSShopId] = useState("");
   const [sType, setSType] = useState("OT");
   const [sCount, setSCount] = useState("");
-  const [sLen, setSLen] = useState(24);
   const [sPrice, setSPrice] = useState("");
   const [sDate, setSDate] = useState(todayISO());
 
@@ -184,8 +181,8 @@ export function OperationsScreen() {
     setEditId(null);
     setPSupplierId(""); setPKg(""); setPPrice(""); setPDate(todayISO());
     setLId(""); setLGiven("0"); setLRecv("0"); setLDate(todayISO()); setLNotes("");
-    setFVendorId(""); setFGiven("0"); setFRecv("0"); setFLen(24); setFDate(todayISO()); setFNotes("");
-    setSShopId(""); setSCount(""); setSLen(24); setSPrice(""); setSDate(todayISO());
+    setFVendorId(""); setFGiven("0"); setFRecv("0"); setFDate(todayISO()); setFNotes("");
+    setSShopId(""); setSCount(""); setSPrice(""); setSDate(todayISO());
     setXAmount(""); setXNote(""); setXDate(todayISO());
   }
 
@@ -215,11 +212,11 @@ export function OperationsScreen() {
   function startEditFinishing(tx: FinishingTransaction) {
     resetForms(); setEditId(tx.id);
     setFVendorId(tx.vendorId); setFType(tx.chainType); setFGiven(String(tx.chainsGiven)); setFRecv(String(tx.finishedChainsReceived));
-    setFLen(tx.finishedLength ?? 24); setFDate(tx.transactionDate); setFNotes(tx.notes ?? ""); openEditor();
+    setFDate(tx.transactionDate); setFNotes(tx.notes ?? ""); openEditor();
   }
   function startEditSale(sl: Sale) {
     resetForms(); setEditId(sl.id);
-    setSShopId(sl.shopId); setSType(sl.chainType); setSLen(sl.length ?? 24); setSCount(String(sl.chainCount));
+    setSShopId(sl.shopId); setSType(sl.chainType); setSCount(String(sl.chainCount));
     setSPrice(String(Number(sl.pricePerChain))); setSDate(sl.saleDate); openEditor();
   }
   function startEditExpense(x: Expense) {
@@ -331,7 +328,6 @@ export function OperationsScreen() {
         chainType: fType,
         chainsGiven: parseInt(fGiven) || 0,
         finishedChainsReceived: parseInt(fRecv) || 0,
-        finishedLength: fLen,
         transactionDate: fDate,
         notes: fNotes.trim() || null,
       };
@@ -359,7 +355,6 @@ export function OperationsScreen() {
         shopId: sShopId,
         chainType: sType,
         chainCount: parseInt(sCount),
-        length: sLen,
         pricePerChain: parseFloat(sPrice),
         saleDate: sDate,
       };
@@ -668,16 +663,6 @@ export function OperationsScreen() {
                   />
                 </View>
               </View>
-              <ChipSelector
-                label={t("finishedLengthLabel")}
-                options={FINISH_LENGTHS.map((l) => ({ label: lengthLabel(l), value: String(l) }))}
-                value={String(fLen)}
-                onChange={(val) => {
-                  const len = parseInt(val);
-                  setFLen(len);
-                  const v = vendors.find((x) => x.id === fVendorId);
-                }}
-              />
               <DateField ref={fDateRef} label={t("dateLabel")} required value={fDate} onChangeText={setFDate} />
               <InputField
                 ref={fNotesRef}
@@ -704,7 +689,7 @@ export function OperationsScreen() {
                       <Badge label={typeNameMap.get(tx.chainType) || tx.chainType} tone={tx.chainType === "OT" ? "gold" : "blue"} />
                     </View>
                     <Text style={styles.txSub}>
-                      {tx.transactionDate} · {t("sentShort")} {tx.chainsGiven} · {t("finishedShort")} {tx.finishedChainsReceived} ({lengthLabel(tx.finishedLength ?? 24)})
+                      {tx.transactionDate} · {t("sentShort")} {tx.chainsGiven} · {t("finishedShort")} {tx.finishedChainsReceived}
                     </Text>
                   </View>
                   <Text style={styles.txAmount}>
@@ -736,7 +721,7 @@ export function OperationsScreen() {
                 onChange={(val) => {
                   setSShopId(val);
                   const sh = shops.find((x) => x.id === val);
-                  const r = getEntityRate(sh, rateKey(sType, sLen));
+                  const r = getEntityRate(sh, sType);
                   if (r != null) setSPrice(String(r));
                 }}
               />
@@ -747,19 +732,7 @@ export function OperationsScreen() {
                 onChange={(val) => {
                   setSType(val);
                   const sh = shops.find((x) => x.id === sShopId);
-                  const r = getEntityRate(sh, rateKey(val, sLen));
-                  if (r != null) setSPrice(String(r));
-                }}
-              />
-              <ChipSelector
-                label={t("finishedLengthLabel")}
-                options={FINISH_LENGTHS.map((l) => ({ label: lengthLabel(l), value: String(l) }))}
-                value={String(sLen)}
-                onChange={(val) => {
-                  const len = parseInt(val);
-                  setSLen(len);
-                  const sh = shops.find((x) => x.id === sShopId);
-                  const r = getEntityRate(sh, rateKey(sType, len));
+                  const r = getEntityRate(sh, val);
                   if (r != null) setSPrice(String(r));
                 }}
               />
@@ -810,7 +783,7 @@ export function OperationsScreen() {
                       <Badge label={typeNameMap.get(s.chainType) || s.chainType} tone={s.chainType === "OT" ? "gold" : "blue"} />
                     </View>
                     <Text style={styles.txSub}>
-                      {s.saleDate} · {s.chainCount} {t("chains")} ({lengthLabel(s.length ?? 24)}) @ {formatCurrency(s.pricePerChain)}
+                      {s.saleDate} · {s.chainCount} {t("chains")} @ {formatCurrency(s.pricePerChain)}
                     </Text>
                   </View>
                   <Text style={styles.txAmount}>{formatCurrency(s.totalAmount)}</Text>

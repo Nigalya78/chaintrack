@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/ui/PageHeader"
 import { Package, Layers, Sparkles } from "lucide-react"
 import { useWebLanguage } from "@/lib/i18n"
 import { kanniToChains } from "@/lib/utils"
-import { BASE_LENGTH, FINISH_LENGTHS, finishedInvType, lengthLabel } from "@/lib/chain-lengths"
+import { BASE_LENGTH, finishedInvType } from "@/lib/chain-lengths"
 
 type ChainTypeItem = { id: string; code: string; name: string; chainsPerKg: number; active: boolean }
 type InventoryItem = { type: string; quantity: number | string; unit: string }
@@ -56,7 +56,6 @@ export default function InventoryPage() {
           const kanniQty = invMap.get(`KANNI_${ct.code}`) ?? 0
           const chainQty = invMap.get(`CHAIN_${ct.code}`) ?? 0
           const finQty = invMap.get(finishedInvType(ct.code, BASE_LENGTH)) ?? 0
-          const otherLengths = FINISH_LENGTHS.filter(l => l !== BASE_LENGTH).map(l => ({ l, q: invMap.get(finishedInvType(ct.code, l)) ?? 0 }))
           const kanniSplit = kanniToChains(kanniQty, ct.chainsPerKg)
 
           return (
@@ -126,14 +125,8 @@ export default function InventoryPage() {
                   </div>
                   <p className="text-lg sm:text-2xl font-bold text-foreground leading-none">
                     {finQty.toLocaleString()}
-                    <span className="text-xs font-normal text-[hsl(var(--foreground-muted))] ml-1">{t("pcs")} · {lengthLabel(BASE_LENGTH)}</span>
+                    <span className="text-xs font-normal text-[hsl(var(--foreground-muted))] ml-1">{t("pcs")}</span>
                   </p>
-                  {otherLengths.map(o => (
-                    <p key={o.l} className="text-sm sm:text-base font-bold text-foreground leading-none mt-2">
-                      {o.q.toLocaleString()}
-                      <span className="text-xs font-normal text-[hsl(var(--foreground-muted))] ml-1">{t("pcs")} · {lengthLabel(o.l)}</span>
-                    </p>
-                  ))}
                 </div>
               </div>
             </div>

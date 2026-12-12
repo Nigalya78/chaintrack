@@ -38,7 +38,7 @@ function buildRatesStrings(
   return out;
 }
 
-/** Only finishing vendors and shops have separate 24"/30" rates; labourers get one rate per chain type. */
+/** Rate fields for the form: one per chain type. */
 function slotsFor(chainTypes: ChainTypeItem[], perLength: boolean) {
   const all = lengthSlots(chainTypes);
   return perLength ? all : all.filter((sl) => sl.length === 24).map((sl) => ({ ...sl, label: sl.type.name }));

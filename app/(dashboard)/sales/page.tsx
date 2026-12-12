@@ -12,7 +12,6 @@ import { Plus, X } from "lucide-react"
 import { useWebLanguage } from "@/lib/i18n"
 import { RowActions } from "@/components/ui/RowActions"
 import { ConfirmDelete } from "@/components/ui/ConfirmDelete"
-import { FINISH_LENGTHS, lengthLabel, rateKey } from "@/lib/chain-lengths"
 
 type ChainTypeItem = { id: string; code: string; name: string; chainsPerKg: number; active: boolean }
 type Shop = { id: string; name: string; rateOt: number | string | null; rateMedium: number | string | null; rates?: Record<string, number> }
@@ -40,7 +39,7 @@ export default function SalesPage() {
   const [delRow, setDelRow] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [delError, setDelError] = useState("")
-  const [f, setF] = useState({ shopId: "", chainType: "OT", length: 24, chainCount: "", pricePerChain: "", saleDate: new Date().toISOString().slice(0, 10) })
+  const [f, setF] = useState({ shopId: "", chainType: "OT", chainCount: "", pricePerChain: "", saleDate: new Date().toISOString().slice(0, 10) })
 
   const activeTypes = chainTypes.filter(c => c.active)
   const typeNameMap = new Map(chainTypes.map(c => [c.code, c.name]))
@@ -61,10 +60,10 @@ export default function SalesPage() {
     setLoading(false)
   }
 
-  function handleShopOrTypeChange(shopId: string, chainType: string, length: number = f.length) {
+  function handleShopOrTypeChange(shopId: string, chainType: string) {
     const s = shops.find(item => item.id === shopId)
-    const rate = getRate(s, rateKey(chainType, length))
-    setF(p => ({ ...p, shopId, chainType, length, pricePerChain: rate != null ? String(rate) : p.pricePerChain }))
+    const rate = getRate(s, chainType)
+    setF(p => ({ ...p, shopId, chainType, pricePerChain: rate != null ? String(rate) : p.pricePerChain }))
   }
 
   async function submit(e: React.FormEvent) {
@@ -78,7 +77,6 @@ export default function SalesPage() {
         body: JSON.stringify({
           shopId: f.shopId,
           chainType: f.chainType,
-          length: f.length,
           chainCount: parseInt(f.chainCount),
           pricePerChain: parseFloat(f.pricePerChain),
           saleDate: f.saleDate,
@@ -90,7 +88,7 @@ export default function SalesPage() {
       } else {
         setShowForm(false)
         setEditId(null)
-        setF(prev => ({ shopId: "", chainType: prev.chainType, length: prev.length, chainCount: "", pricePerChain: "", saleDate: new Date().toISOString().slice(0, 10) }))
+        setF(prev => ({ shopId: "", chainType: prev.chainType, chainCount: "", pricePerChain: "", saleDate: new Date().toISOString().slice(0, 10) }))
         await load()
       }
     } catch {
@@ -103,7 +101,7 @@ export default function SalesPage() {
   function startEdit(sale: Sale) {
     setError("")
     setEditId(sale.id)
-    setF({ shopId: sale.shopId, chainType: sale.chainType, length: sale.length ?? 24, chainCount: String(sale.chainCount), pricePerChain: String(Number(sale.pricePerChain)), saleDate: sale.saleDate })
+    setF({ shopId: sale.shopId, chainType: sale.chainType, chainCount: String(sale.chainCount), pricePerChain: String(Number(sale.pricePerChain)), saleDate: sale.saleDate })
     setShowForm(true)
     window.scrollTo({ top: 0, behavior: "smooth" })
   }
@@ -123,7 +121,7 @@ export default function SalesPage() {
   return (
     <div>
       <PageHeader title={t("salesTitle")} subtitle={t("salesSub")}
-        action={<Button variant="gold" size="sm" onClick={() => { setError(""); if (showForm) { setEditId(null); setF(prev => ({ shopId: "", chainType: prev.chainType, length: 24, chainCount: "", pricePerChain: "", saleDate: new Date().toISOString().slice(0, 10) })) } setShowForm(!showForm) }}>
+        action={<Button variant="gold" size="sm" onClick={() => { setError(""); if (showForm) { setEditId(null); setF(prev => ({ shopId: "", chainType: prev.chainType, chainCount: "", pricePerChain: "", saleDate: new Date().toISOString().slice(0, 10) })) } setShowForm(!showForm) }}>
           {showForm ? <><X className="h-4 w-4"/>{t("cancel")}</> : <><Plus className="h-4 w-4"/>{t("add")}</>}
         </Button>} />
 
@@ -143,12 +141,6 @@ export default function SalesPage() {
                 <label className="block text-sm font-medium">{t("chainTypeLabel")}</label>
                 <select value={f.chainType} onChange={e => handleShopOrTypeChange(f.shopId, e.target.value)} className={S.select}>
                   {activeTypes.map(ct => <option key={ct.id} value={ct.code}>{ct.name}</option>)}
-                </select>
-              </div>
-              <div className="space-y-1.5">
-                <label className="block text-sm font-medium">{t("finishedLengthLabel")}</label>
-                <select value={f.length} onChange={e => handleShopOrTypeChange(f.shopId, f.chainType, parseInt(e.target.value))} className={S.select}>
-                  {FINISH_LENGTHS.map(l => <option key={l} value={l}>{lengthLabel(l)}</option>)}
                 </select>
               </div>
               <div className="space-y-1.5">
@@ -172,8 +164,8 @@ export default function SalesPage() {
 
       <Card title={t("historyTitle")} subtitle={`${sales.length} ${t("recordsSuffix")}`}>
         <DataTable
-          columns={[t("colDate"), t("shopLabel"), t("colType"), t("finishedLengthLabel"), t("chains"), t("ratePerChainLabel"), t("totalLabel"), ""]}
-          rows={sales.map(s => [s.saleDate, s.shopName, typeNameMap.get(s.chainType) || s.chainType, lengthLabel(s.length ?? 24), s.chainCount, s.pricePerChain != null ? `₹${Number(s.pricePerChain).toFixed(2)}` : "-", s.totalAmount != null ? `₹${Number(s.totalAmount).toLocaleString()}` : "-", <RowActions key={s.id} onEdit={() => startEdit(s)} onDelete={() => { setDelError(""); setDelRow(s.id) }} />])}
+          columns={[t("colDate"), t("shopLabel"), t("colType"), t("chains"), t("ratePerChainLabel"), t("totalLabel"), ""]}
+          rows={sales.map(s => [s.saleDate, s.shopName, typeNameMap.get(s.chainType) || s.chainType, s.chainCount, s.pricePerChain != null ? `₹${Number(s.pricePerChain).toFixed(2)}` : "-", s.totalAmount != null ? `₹${Number(s.totalAmount).toLocaleString()}` : "-", <RowActions key={s.id} onEdit={() => startEdit(s)} onDelete={() => { setDelError(""); setDelRow(s.id) }} />])}
         />
       </Card>
 

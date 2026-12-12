@@ -5,7 +5,7 @@ import { mobileApi } from "../lib/api";
 import { DateField, type DateFieldHandle } from "../components/DateField";
 import { useAutoReload } from "../hooks/useAutoReload";
 import { COLORS, todayISO } from "../theme";
-import { BASE_LENGTH, FINISH_LENGTHS, finishedInvType, lengthLabel } from "../lib/lengths";
+import { BASE_LENGTH, finishedInvType } from "../lib/lengths";
 import type { Adjustment, ChainTypeItem, InventoryItem, TypeBalance } from "../types";
 import {
   AppDialog,
@@ -219,16 +219,14 @@ export function StockScreen() {
   const adjustmentOptions = chainTypes.flatMap((ct) => [
     { label: `${t("bucketKanni")} — ${ct.name} (${t("kg")})`, value: `KANNI_${ct.code}` },
     { label: `${t("unfinishedLabel")} — ${ct.name}`, value: `CHAIN_${ct.code}` },
-    ...FINISH_LENGTHS.map((l) => ({ label: `${t("finishedShort")} — ${ct.name} ${lengthLabel(l)}`, value: finishedInvType(ct.code, l) })),
+    { label: `${t("finishedShort")} — ${ct.name}`, value: finishedInvType(ct.code, BASE_LENGTH) },
   ]);
 
   function getInvLabel(invType: string): string {
     for (const ct of chainTypes) {
       if (invType === `KANNI_${ct.code}`) return `${t("bucketKanni")} — ${ct.name}`;
       if (invType === `CHAIN_${ct.code}`) return `${t("unfinishedLabel")} — ${ct.name}`;
-      for (const l of FINISH_LENGTHS) {
-        if (invType === finishedInvType(ct.code, l)) return `${t("finishedShort")} — ${ct.name} ${lengthLabel(l)}`;
-      }
+      if (invType === finishedInvType(ct.code, BASE_LENGTH)) return `${t("finishedShort")} — ${ct.name}`;
     }
     return invType.replace(/_/g, " ");
   }
@@ -265,9 +263,6 @@ export function StockScreen() {
             const kanniQty = invMap.get(`KANNI_${ct.code}`) ?? 0;
             const chainQty = invMap.get(`CHAIN_${ct.code}`) ?? 0;
             const finQty = invMap.get(finishedInvType(ct.code, BASE_LENGTH)) ?? 0;
-            const finOther = FINISH_LENGTHS.filter((l) => l !== BASE_LENGTH)
-              .map((l) => ({ l, q: invMap.get(finishedInvType(ct.code, l)) ?? 0 }))
-              .filter((o) => o.q !== 0);
             const kanniTotalGrams = Math.round(Math.abs(kanniQty) * 1000);
             const kanniGramsPerChain = 1000 / ct.chainsPerKg;
             const kanniChainsWhole = Math.floor(kanniTotalGrams / kanniGramsPerChain + 1e-9);
@@ -294,8 +289,7 @@ export function StockScreen() {
                     <Text style={[styles.bucketSub, { color: COLORS.emerald }]} numberOfLines={1}>{t("bucketFinished")}</Text>
                     <Text style={[styles.bucketVal, { color: COLORS.emerald }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{finQty.toLocaleString("en-IN")}</Text>
                     <Text style={styles.bucketUnit} numberOfLines={1}>
-                      {t("pcs")} · {lengthLabel(BASE_LENGTH)}
-                      {finOther.map((o) => ` | ${o.q.toLocaleString("en-IN")} · ${lengthLabel(o.l)}`).join("")}
+                      {t("pcs")}
                     </Text>
                   </View>
                 </View>
