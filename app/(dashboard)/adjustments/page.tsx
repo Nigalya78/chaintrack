@@ -110,7 +110,7 @@ export default function AdjustmentsPage() {
         setError(d?.error || "Failed to update opening balance")
       } else {
         setShowOB(false)
-        await load()
+        void load()
       }
     } catch {
       setError("Failed to update opening balance")
@@ -142,7 +142,7 @@ export default function AdjustmentsPage() {
           reason: "",
           adjustmentDate: new Date().toISOString().slice(0, 10),
         }))
-        await load()
+        void load()
       }
     } catch {
       setError("Failed to save adjustment")

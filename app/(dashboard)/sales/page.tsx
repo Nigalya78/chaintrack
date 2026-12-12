@@ -89,7 +89,7 @@ export default function SalesPage() {
         setShowForm(false)
         setEditId(null)
         setF(prev => ({ shopId: "", chainType: prev.chainType, chainCount: "", pricePerChain: "", saleDate: new Date().toISOString().slice(0, 10) }))
-        await load()
+        void load()
       }
     } catch {
       setError("Failed to save sale")
@@ -112,7 +112,7 @@ export default function SalesPage() {
     const res = await fetch(`/api/sales/${delRow}`, { method: "DELETE" })
     const d = await res.json().catch(() => null)
     if (!res.ok) setDelError(d?.error || "Failed to delete")
-    else { setDelRow(null); await load() }
+    else { setDelRow(null); void load() }
     setDeleting(false)
   }
 

@@ -48,6 +48,9 @@ function getEntityRate(
   return null;
 }
 
+/** History rows drawn at first; drawing every record at once makes the screen slow. */
+const PAGE_SIZE = 30;
+
 export function OperationsScreen() {
   const route = useRoute<any>();
   const { t } = useLanguage();
@@ -100,6 +103,7 @@ export function OperationsScreen() {
   const [fVendorId, setFVendorId] = useState("");
   const [fType, setFType] = useState("OT");
   const [fGiven, setFGiven] = useState("0");
+  const [limit, setLimit] = useState(PAGE_SIZE);
   const [fRecv, setFRecv] = useState("0");
   const [fDate, setFDate] = useState(todayISO());
   const [fNotes, setFNotes] = useState("");
@@ -187,6 +191,7 @@ export function OperationsScreen() {
   }
 
   function switchSection(next: Section) {
+    setLimit(PAGE_SIZE);
     void loadAll(false);
     setSection(next);
     setShowForm(false);
@@ -236,7 +241,7 @@ export function OperationsScreen() {
       else if (kind === "sales") await mobileApi.deleteSale(id);
       else await mobileApi.deleteExpense(id);
       setDelTarget(null);
-      await loadAll(false);
+      void loadAll(false);
     } catch (err) {
       setDelError(err instanceof Error ? err.message : "Failed to delete");
     } finally {
@@ -256,7 +261,7 @@ export function OperationsScreen() {
       else await mobileApi.createExpense(body);
       setShowForm(false);
       resetForms();
-      await loadAll(false);
+      void loadAll(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save expense");
     } finally {
@@ -283,7 +288,7 @@ export function OperationsScreen() {
       else await mobileApi.createPurchase(body);
       setShowForm(false);
       resetForms();
-      await loadAll(false);
+      void loadAll(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save purchase");
     } finally {
@@ -309,7 +314,7 @@ export function OperationsScreen() {
       else await mobileApi.createLabourTransaction(body);
       setShowForm(false);
       resetForms();
-      await loadAll(false);
+      void loadAll(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save labour transaction");
     } finally {
@@ -335,7 +340,7 @@ export function OperationsScreen() {
       else await mobileApi.createFinishingTransaction(body);
       setShowForm(false);
       resetForms();
-      await loadAll(false);
+      void loadAll(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save finishing transaction");
     } finally {
@@ -362,7 +367,7 @@ export function OperationsScreen() {
       else await mobileApi.createSale(body);
       setShowForm(false);
       resetForms();
-      await loadAll(false);
+      void loadAll(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save sale");
     } finally {
@@ -486,7 +491,7 @@ export function OperationsScreen() {
             {purchases.length === 0 ? (
               <EmptyState text={t("noPurchasesYet")} />
             ) : (
-              purchases.map((p, idx) => (
+              purchases.slice(0, limit).map((p, idx) => (
                 <View key={p.id} style={[styles.txRow, idx === purchases.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
                   <View style={{ flex: 1 }}>
                     <View style={styles.txTop}>
@@ -502,6 +507,9 @@ export function OperationsScreen() {
                 </View>
               ))
             )}
+            {purchases.length > limit ? (
+              <PrimaryButton title={t("showMore")} variant="outline" compact onPress={() => setLimit((n) => n + PAGE_SIZE)} />
+            ) : null}
           </SectionCard>
         </>
       )}
@@ -583,7 +591,7 @@ export function OperationsScreen() {
             {labourTxs.length === 0 ? (
               <EmptyState text={t("noLabourTxYet")} />
             ) : (
-              labourTxs.map((tx, idx) => (
+              labourTxs.slice(0, limit).map((tx, idx) => (
                 <View key={tx.id} style={[styles.txRow, idx === labourTxs.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
                   <View style={{ flex: 1 }}>
                     <View style={styles.txTop}>
@@ -601,6 +609,9 @@ export function OperationsScreen() {
                 </View>
               ))
             )}
+            {labourTxs.length > limit ? (
+              <PrimaryButton title={t("showMore")} variant="outline" compact onPress={() => setLimit((n) => n + PAGE_SIZE)} />
+            ) : null}
           </SectionCard>
         </>
       )}
@@ -681,7 +692,7 @@ export function OperationsScreen() {
             {finishingTxs.length === 0 ? (
               <EmptyState text={t("noFinishingTxYet")} />
             ) : (
-              finishingTxs.map((tx, idx) => (
+              finishingTxs.slice(0, limit).map((tx, idx) => (
                 <View key={tx.id} style={[styles.txRow, idx === finishingTxs.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
                   <View style={{ flex: 1 }}>
                     <View style={styles.txTop}>
@@ -699,6 +710,9 @@ export function OperationsScreen() {
                 </View>
               ))
             )}
+            {finishingTxs.length > limit ? (
+              <PrimaryButton title={t("showMore")} variant="outline" compact onPress={() => setLimit((n) => n + PAGE_SIZE)} />
+            ) : null}
           </SectionCard>
         </>
       )}
@@ -775,7 +789,7 @@ export function OperationsScreen() {
             {sales.length === 0 ? (
               <EmptyState text={t("noSalesYet")} />
             ) : (
-              sales.map((s, idx) => (
+              sales.slice(0, limit).map((s, idx) => (
                 <View key={s.id} style={[styles.txRow, idx === sales.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
                   <View style={{ flex: 1 }}>
                     <View style={styles.txTop}>
@@ -791,6 +805,9 @@ export function OperationsScreen() {
                 </View>
               ))
             )}
+            {sales.length > limit ? (
+              <PrimaryButton title={t("showMore")} variant="outline" compact onPress={() => setLimit((n) => n + PAGE_SIZE)} />
+            ) : null}
           </SectionCard>
         </>
       )}
@@ -826,7 +843,7 @@ export function OperationsScreen() {
             {expenses.length === 0 ? (
               <EmptyState text={t("noExpensesYet")} />
             ) : (
-              expenses.map((x, idx) => (
+              expenses.slice(0, limit).map((x, idx) => (
                 <View key={x.id} style={[styles.txRow, idx === expenses.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.txTitle}>{x.note}</Text>
@@ -837,6 +854,9 @@ export function OperationsScreen() {
                 </View>
               ))
             )}
+            {expenses.length > limit ? (
+              <PrimaryButton title={t("showMore")} variant="outline" compact onPress={() => setLimit((n) => n + PAGE_SIZE)} />
+            ) : null}
           </SectionCard>
         </>
       )}

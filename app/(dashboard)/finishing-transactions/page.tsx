@@ -88,7 +88,7 @@ export default function FinishingTransactionsPage() {
         setShowForm(false)
         setEditId(null)
         setF(prev => ({ vendorId: "", chainType: prev.chainType, chainsGiven: "0", finishedChainsReceived: "0", transactionDate: new Date().toISOString().slice(0, 10), notes: "" }))
-        await load()
+        void load()
       }
     } catch {
       setError("Failed to save finishing transaction")
@@ -111,7 +111,7 @@ export default function FinishingTransactionsPage() {
     const res = await fetch(`/api/finishing-transactions/${delRow}`, { method: "DELETE" })
     const d = await res.json().catch(() => null)
     if (!res.ok) setDelError(d?.error || "Failed to delete")
-    else { setDelRow(null); await load() }
+    else { setDelRow(null); void load() }
     setDeleting(false)
   }
 

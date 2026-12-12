@@ -127,7 +127,7 @@ export function StockScreen() {
       }
       await mobileApi.updateOpeningBalance({ balances });
       setShowOB(false);
-      await load(false);
+      void load(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update opening balance");
     } finally {
@@ -151,7 +151,7 @@ export function StockScreen() {
       setShowAdjForm(false);
       setAdjQty("");
       setAdjReason("");
-      await load(false);
+      void load(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save adjustment");
     } finally {
@@ -171,7 +171,7 @@ export function StockScreen() {
       setShowAddType(false);
       setTypeName("");
       setTypeChainsPerKg("24");
-      await load(false);
+      void load(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create chain type");
     } finally {
@@ -191,7 +191,7 @@ export function StockScreen() {
         active: editTypeActive,
       });
       setEditType(null);
-      await load(false);
+      void load(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update chain type");
     } finally {
@@ -206,7 +206,7 @@ export function StockScreen() {
     try {
       await mobileApi.deleteChainType(deleteTarget.id);
       setDeleteTarget(null);
-      await load(false);
+      void load(false);
     } catch (err) {
       setDeleteError(err instanceof Error ? err.message : "Delete failed");
     } finally {

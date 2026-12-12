@@ -218,7 +218,7 @@ export function DirectoryScreen() {
       if (isEdit) setEditModalOpen(false);
       else setShowAdd(false);
       resetForm();
-      await loadAll(false);
+      void loadAll(false);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to save record";
       if (isEdit) setEditError(msg);
@@ -240,7 +240,7 @@ export function DirectoryScreen() {
     try {
       await deleteDialog.onConfirm();
       setDeleteDialog(null);
-      await loadAll(false);
+      void loadAll(false);
     } catch (err) {
       setDeleteError(err instanceof Error ? err.message : "Delete failed");
     } finally {

@@ -40,12 +40,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const stored = await getStoredToken();
         if (stored) {
           setToken(stored);
-          try {
-            const prof = await mobileApi.getProfile();
-            if (prof.business?.name) setBusinessName(prof.business.name);
-          } catch {
-            // Keep token if offline; 401 triggers signOut via onUnauthorized
-          }
+          // Not awaited, so the app opens at once. Offline keeps the token; a 401 signs out.
+          mobileApi
+            .getProfile()
+            .then((prof) => {
+              if (prof.business?.name) setBusinessName(prof.business.name);
+            })
+            .catch(() => undefined);
         }
       } finally {
         setIsLoading(false);

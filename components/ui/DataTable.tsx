@@ -1,4 +1,9 @@
-import type { ReactNode } from "react";
+"use client"
+
+import { useState, type ReactNode } from "react";
+import { useWebLanguage } from "@/lib/i18n";
+
+const PAGE_SIZE = 50;
 
 type DataTableProps = {
   columns: readonly string[];
@@ -6,6 +11,8 @@ type DataTableProps = {
 };
 
 export function DataTable({ columns, rows }: Readonly<DataTableProps>) {
+  const { t } = useWebLanguage();
+  const [limit, setLimit] = useState(PAGE_SIZE);
   return (
     <div className="overflow-x-auto -mx-3 sm:-mx-4 lg:-mx-5">
       <table className="w-full min-w-full text-sm">
@@ -32,7 +39,7 @@ export function DataTable({ columns, rows }: Readonly<DataTableProps>) {
               </td>
             </tr>
           ) : (
-            rows.map((row, idx) => {
+            rows.slice(0, limit).map((row, idx) => {
               const first = row.find((v) => typeof v === "string" || typeof v === "number");
               const key = first === undefined ? `row-${idx}` : `row-${first}-${idx}`;
               return (
@@ -54,6 +61,11 @@ export function DataTable({ columns, rows }: Readonly<DataTableProps>) {
           )}
         </tbody>
       </table>
+      {rows.length > limit && (
+        <button type="button" onClick={() => setLimit((n) => n + PAGE_SIZE)} className="w-full py-3 text-sm font-medium text-foreground hover:bg-[hsl(38,66%,97%)]">
+          {t("showMore")} ({rows.length - limit})
+        </button>
+      )}
     </div>
   );
 }

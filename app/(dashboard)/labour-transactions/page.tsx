@@ -87,7 +87,7 @@ export default function LabourTransactionsPage() {
         setShowForm(false)
         setEditId(null)
         setF(prev => ({ labourerId: "", chainType: prev.chainType, chainsGiven: "0", chainsReceived: "0", transactionDate: new Date().toISOString().slice(0, 10), notes: "" }))
-        await load()
+        void load()
       }
     } catch {
       setError("Failed to save labour transaction")
@@ -110,7 +110,7 @@ export default function LabourTransactionsPage() {
     const res = await fetch(`/api/labour-transactions/${delRow}`, { method: "DELETE" })
     const d = await res.json().catch(() => null)
     if (!res.ok) setDelError(d?.error || "Failed to delete")
-    else { setDelRow(null); await load() }
+    else { setDelRow(null); void load() }
     setDeleting(false)
   }
 

@@ -78,7 +78,7 @@ export default function PurchasesPage() {
         setShowForm(false)
         setEditId(null)
         setF(prev => ({ supplierId: "", chainType: prev.chainType, kilograms: "", pricePerKg: "", purchaseDate: new Date().toISOString().slice(0, 10) }))
-        await load()
+        void load()
       }
     } catch {
       setError("Failed to save purchase")
@@ -101,7 +101,7 @@ export default function PurchasesPage() {
     const res = await fetch(`/api/purchases/${delRow}`, { method: "DELETE" })
     const d = await res.json().catch(() => null)
     if (!res.ok) setDelError(d?.error || "Failed to delete")
-    else { setDelRow(null); await load() }
+    else { setDelRow(null); void load() }
     setDeleting(false)
   }
 

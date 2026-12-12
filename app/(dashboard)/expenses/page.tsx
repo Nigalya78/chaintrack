@@ -58,7 +58,7 @@ export default function ExpensesPage() {
       })
       const d = await res.json().catch(() => null)
       if (!res.ok) setError(d?.error || "Failed to save expense")
-      else { setShowForm(false); resetForm(); await load() }
+      else { setShowForm(false); resetForm(); void load() }
     } catch { setError("Failed to save expense") } finally { setSubmitting(false) }
   }
 
@@ -75,7 +75,7 @@ export default function ExpensesPage() {
     const res = await fetch(`/api/expenses/${delRow}`, { method: "DELETE" })
     const d = await res.json().catch(() => null)
     if (!res.ok) setDelError(d?.error || "Failed to delete")
-    else { setDelRow(null); await load() }
+    else { setDelRow(null); void load() }
     setDeleting(false)
   }
 
