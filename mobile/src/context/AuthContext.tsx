@@ -17,13 +17,13 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [token, setToken] = useState<string | null>(null);
-  const [businessName, setBusinessName] = useState("ChainTrack");
+  const [businessName, setBusinessName] = useState("ForgeOS");
   const [needsSetup, setNeedsSetup] = useState(false);
 
   const signOut = useCallback(async () => {
     await setStoredToken(null);
     setToken(null);
-    setBusinessName("ChainTrack");
+    setBusinessName("ForgeOS");
     setNeedsSetup(false);
   }, []);
 

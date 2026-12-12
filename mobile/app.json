@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "ChainTrack",
+    "name": "ForgeOS",
     "slug": "chaintrack",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "ios": {
@@ -15,6 +15,11 @@
       "predictiveBackGestureEnabled": false,
       "runtimeVersion": {
         "policy": "appVersion"
+      },
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
       }
     },
     "web": {
@@ -31,6 +36,7 @@
     },
     "updates": {
       "url": "https://u.expo.dev/9369fda0-fefa-4fe8-a1de-79843686e96b"
-    }
+    },
+    "icon": "./assets/icon.png"
   }
 }

@@ -353,7 +353,7 @@ export const TRANSLATIONS = {
     reviewSetupBtn: "Review Business Setup",
     runSetupBtn: "Run Setup Wizard",
     signOutBtn: "Sign Out",
-    signOutConfirmMsg: "Are you sure you want to sign out of ChainTrack on this device?",
+    signOutConfirmMsg: "Are you sure you want to sign out of ForgeOS on this device?",
     editBusinessTitle: "Edit Business Details",
     editBusinessSub: "Update your shop name, contact info, or business image",
     uploadBusinessImgBtn: "Upload Business Image",

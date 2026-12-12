@@ -63,7 +63,7 @@ export function LoginScreen({ navigation }: Props) {
     try {
       const res = await mobileApi.login({ email: email.trim().toLowerCase(), password });
       await setSession(res.token, {
-        businessName: res.business?.name || "ChainTrack",
+        businessName: res.business?.name || "ForgeOS",
         needsSetup: false,
       });
     } catch (err) {
