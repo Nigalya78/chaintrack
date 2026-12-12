@@ -201,7 +201,7 @@ export type Expense = {
 export type PersonTotals = {
   id: string;
   name: string;
-  type: "LABOUR" | "FINISHING" | "SUPPLIER";
+  type: "LABOUR" | "FINISHING" | "SUPPLIER" | "SHOP";
   byType: Record<string, Record<string, number>>;
 };
 

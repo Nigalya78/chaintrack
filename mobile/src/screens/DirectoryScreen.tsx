@@ -1,5 +1,5 @@
 import { lengthSlots } from "../lib/lengths";
-import { PeopleTotals } from "../components/Reports";
+import { FilterIconButton, FilterPanel, PersonTotalsLines, usePeopleTotals } from "../components/Reports";
 import React, { useCallback, useRef, useState } from "react";
 import { Keyboard, StyleSheet, Text, TextInput, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
@@ -39,12 +39,19 @@ function buildRatesStrings(
   return out;
 }
 
+/** Only finishing vendors and shops have separate 24"/30" rates; labourers get one rate per chain type. */
+function slotsFor(chainTypes: ChainTypeItem[], perLength: boolean) {
+  const all = lengthSlots(chainTypes);
+  return perLength ? all : all.filter((sl) => sl.length === 24).map((sl) => ({ ...sl, label: sl.type.name }));
+}
+
 function formatRatesSummary(
   chainTypes: ChainTypeItem[],
   entity: { rates?: Record<string, number>; rateOt?: string | number | null; rateMedium?: string | number | null },
-  emptyText: string
+  emptyText: string,
+  perLength = true
 ): string {
-  const parts = lengthSlots(chainTypes)
+  const parts = slotsFor(chainTypes, perLength)
     .map((sl) => {
       const val =
         entity.rates?.[sl.key] ??
@@ -58,6 +65,10 @@ function formatRatesSummary(
 export function DirectoryScreen() {
   const { t } = useLanguage();
   const [tab, setTab] = useState<DirTab>("labourers");
+  const labTotals = usePeopleTotals("labourers");
+  const venTotals = usePeopleTotals("vendors");
+  const shopTotals = usePeopleTotals("shops");
+  const supTotals = usePeopleTotals("vendors");
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [showAdd, setShowAdd] = useState(false);
@@ -324,7 +335,7 @@ export function DirectoryScreen() {
           />
         )}
         {showRates &&
-          lengthSlots(activeTypes).map((sl) => (
+          slotsFor(activeTypes, kind !== "labourers").map((sl) => (
             <InputField
               key={sl.key}
               label={`${sl.label} ${t("rateSuffix")}`}
@@ -394,11 +405,9 @@ export function DirectoryScreen() {
         </SectionCard>
       )}
 
-      {tab === "labourers" && <PeopleTotals kind="labourers" chainTypes={chainTypes} />}
-      {tab === "vendors" && <PeopleTotals kind="vendors" chainTypes={chainTypes} />}
-
       {tab === "labourers" && (
-        <SectionCard title={t("statLabourers")} subtitle={`${labourers.length} ${t("workersSuffix")}`}>
+        <SectionCard title={t("statLabourers")} subtitle={`${labourers.length} ${t("workersSuffix")}`} action={<FilterIconButton ctl={labTotals} />}>
+          <FilterPanel ctl={labTotals} />
           {labourers.length === 0 ? (
             <EmptyState text={t("noLabourersYet")} />
           ) : (
@@ -410,8 +419,9 @@ export function DirectoryScreen() {
                     <Badge label={item.active ? t("active") : t("inactive")} tone={item.active ? "emerald" : "muted"} />
                   </View>
                   <Text style={styles.rowSub}>
-                    {item.phone || t("noPhone")} · {formatRatesSummary(chainTypes, item, t("noRatesSet"))}
+                    {item.phone || t("noPhone")} · {formatRatesSummary(chainTypes, item, t("noRatesSet"), false)}
                   </Text>
+                  <PersonTotalsLines ctl={labTotals} id={item.id} chainTypes={chainTypes} />
                 </View>
                 <RowActions
                   onEdit={() => openEditLabourer(item)}
@@ -424,7 +434,8 @@ export function DirectoryScreen() {
       )}
 
       {tab === "vendors" && (
-        <SectionCard title={t("tabDirVendors")} subtitle={`${vendors.length} ${t("recordsSuffix")}`}>
+        <SectionCard title={t("tabDirVendors")} subtitle={`${vendors.length} ${t("recordsSuffix")}`} action={<FilterIconButton ctl={venTotals} />}>
+          <FilterPanel ctl={venTotals} />
           {vendors.length === 0 ? (
             <EmptyState text={t("noVendorsYet")} />
           ) : (
@@ -440,6 +451,7 @@ export function DirectoryScreen() {
                     {item.area ? ` · ${item.area}` : ""}
                     {item.type === "FINISHING" ? ` · ${formatRatesSummary(chainTypes, item, t("noRatesSet"))}` : ""}
                   </Text>
+                  <PersonTotalsLines ctl={venTotals} id={item.id} chainTypes={chainTypes} />
                 </View>
                 <RowActions
                   onEdit={() => openEditVendor(item)}
@@ -452,7 +464,8 @@ export function DirectoryScreen() {
       )}
 
       {tab === "shops" && (
-        <SectionCard title={t("tabDirShops")} subtitle={`${shops.length} ${t("outletsSuffix")}`}>
+        <SectionCard title={t("tabDirShops")} subtitle={`${shops.length} ${t("outletsSuffix")}`} action={<FilterIconButton ctl={shopTotals} />}>
+          <FilterPanel ctl={shopTotals} />
           {shops.length === 0 ? (
             <EmptyState text={t("noShopsYet")} />
           ) : (
@@ -467,6 +480,7 @@ export function DirectoryScreen() {
                     {item.phone || t("noPhone")}
                     {item.area ? ` · ${item.area}` : ""} · {formatRatesSummary(chainTypes, item, t("noRatesSet"))}
                   </Text>
+                  <PersonTotalsLines ctl={shopTotals} id={item.id} chainTypes={chainTypes} />
                 </View>
                 <RowActions
                   onEdit={() => openEditShop(item)}
@@ -479,7 +493,8 @@ export function DirectoryScreen() {
       )}
 
       {tab === "suppliers" && (
-        <SectionCard title={t("tabDirSuppliers")} subtitle={`${suppliers.length} ${t("suppliersCountSuffix")}`}>
+        <SectionCard title={t("tabDirSuppliers")} subtitle={`${suppliers.length} ${t("suppliersCountSuffix")}`} action={<FilterIconButton ctl={supTotals} />}>
+          <FilterPanel ctl={supTotals} />
           {suppliers.length === 0 ? (
             <EmptyState text={t("noSuppliersYet")} />
           ) : (
@@ -491,6 +506,7 @@ export function DirectoryScreen() {
                     {item.phone || "-"}
                     {item.area ? ` · ${item.area}` : ""}
                   </Text>
+                  <PersonTotalsLines ctl={supTotals} id={item.id} chainTypes={chainTypes} />
                 </View>
                 <RowActions
                   onEdit={() => openEditSupplier(item)}

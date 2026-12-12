@@ -14,7 +14,7 @@ function add(map: Map<string, Totals>, id: string, code: string, field: string, 
   map.set(id, person)
 }
 
-// GET /api/people-summary?kind=labourers|vendors[&from=YYYY-MM-DD][&to=YYYY-MM-DD]
+// GET /api/people-summary?kind=labourers|vendors|shops[&from=YYYY-MM-DD][&to=YYYY-MM-DD]
 // Per person and per chain type: chains given / received (and kg for suppliers) in the date range.
 export async function GET(request: Request) {
   try {
@@ -71,7 +71,23 @@ export async function GET(request: Request) {
       ])
     }
 
-    return NextResponse.json({ error: "kind must be labourers or vendors" }, { status: 400 })
+    if (kind === "shops") {
+      const [shops, sales] = await Promise.all([
+        prisma.shop.findMany({ where: { businessId: business.id }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+        prisma.sale.findMany({
+          where: { businessId: business.id, ...(range ? { saleDate: range } : {}) },
+          select: { shopId: true, chainType: true, chainCount: true, length: true, totalAmount: true },
+        }),
+      ])
+      for (const s of sales) {
+        add(totals, s.shopId, s.chainType, "sold", s.chainCount)
+        add(totals, s.shopId, s.chainType, `sold${s.length}`, s.chainCount)
+        add(totals, s.shopId, s.chainType, "amount", Number(s.totalAmount))
+      }
+      return NextResponse.json(shops.map((p) => ({ id: p.id, name: p.name, type: "SHOP", byType: totals.get(p.id) ?? {} })))
+    }
+
+    return NextResponse.json({ error: "kind must be labourers, vendors or shops" }, { status: 400 })
   } catch (error) {
     console.error("People summary error:", error)
     return NextResponse.json({ error: "Failed to load totals" }, { status: 500 })

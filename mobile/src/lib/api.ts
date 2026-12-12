@@ -215,7 +215,7 @@ export const mobileApi = {
     request<Expense>(`/api/expenses/${id}`, { method: "PUT", body: JSON.stringify(body) }),
   deleteExpense: (id: string) => request<{ success: boolean }>(`/api/expenses/${id}`, { method: "DELETE" }),
 
-  getPeopleSummary: (kind: "labourers" | "vendors", from?: string, to?: string) => {
+  getPeopleSummary: (kind: "labourers" | "vendors" | "shops", from?: string, to?: string) => {
     const q = new URLSearchParams({ kind });
     if (from) q.set("from", from);
     if (to) q.set("to", to);
