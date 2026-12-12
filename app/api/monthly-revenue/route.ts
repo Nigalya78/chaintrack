@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic"
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getAuthUserId } from "@/lib/mobile-auth"
+import { dateRangeFilter } from "@/lib/api-helpers"
 
 export async function GET(request: Request) {
   try {
@@ -20,25 +21,27 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Business not found" }, { status: 404 })
     }
 
+    // Optional ?from=YYYY-MM-DD&to=YYYY-MM-DD: only count activity in this range (e.g. report starts 1 Dec).
+    const range = dateRangeFilter(request)
     const [sales, labourTxs, purchases, finishingTxs, expenses] = await Promise.all([
       prisma.sale.findMany({
-        where: { businessId: business.id },
+        where: { businessId: business.id, ...(range ? { saleDate: range } : {}) },
         select: { totalAmount: true, saleDate: true },
       }),
       prisma.labourTransaction.findMany({
-        where: { businessId: business.id },
+        where: { businessId: business.id, ...(range ? { transactionDate: range } : {}) },
         select: { amountGiven: true, transactionDate: true },
       }),
       prisma.purchase.findMany({
-        where: { businessId: business.id },
+        where: { businessId: business.id, ...(range ? { purchaseDate: range } : {}) },
         select: { totalCost: true, purchaseDate: true },
       }),
       prisma.finishingTransaction.findMany({
-        where: { businessId: business.id },
+        where: { businessId: business.id, ...(range ? { transactionDate: range } : {}) },
         select: { ratePerPiece: true, finishedChainsReceived: true, transactionDate: true },
       }),
       prisma.expense.findMany({
-        where: { businessId: business.id },
+        where: { businessId: business.id, ...(range ? { expenseDate: range } : {}) },
         select: { amount: true, expenseDate: true },
       }),
     ])

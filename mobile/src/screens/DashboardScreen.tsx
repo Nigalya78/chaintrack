@@ -1,10 +1,11 @@
 import React, { useCallback, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { useNavigation } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import { mobileApi } from "../lib/api";
+import { useAutoReload } from "../hooks/useAutoReload";
 import { COLORS, formatCompactCurrency, formatCurrency } from "../theme";
 import type { DashboardStats } from "../types";
 import { ErrorBanner, ScreenContainer, SectionCard, StatTile } from "../components/ui";
@@ -36,11 +37,7 @@ export function DashboardScreen() {
     }
   }, [setBusinessName]);
 
-  useFocusEffect(
-    useCallback(() => {
-      void load(false);
-    }, [load])
-  );
+  useAutoReload(load);
 
   const maxMonthlySale = Math.max(
     1,

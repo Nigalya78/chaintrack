@@ -1,9 +1,11 @@
 import { FINISH_LENGTHS, lengthLabel, rateKey } from "../lib/lengths";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Keyboard, StyleSheet, Text, TextInput, View } from "react-native";
-import { useFocusEffect, useRoute } from "@react-navigation/native";
+import { useRoute } from "@react-navigation/native";
 import { useLanguage } from "../context/LanguageContext";
 import { mobileApi } from "../lib/api";
+import { DateField, type DateFieldHandle } from "../components/DateField";
+import { useAutoReload } from "../hooks/useAutoReload";
 import { COLORS, formatCurrency, todayISO } from "../theme";
 import type {
   ChainTypeItem,
@@ -112,15 +114,15 @@ export function OperationsScreen() {
   const [sDate, setSDate] = useState(todayISO());
 
   const pPriceRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const pDateRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const pDateRef = useRef<DateFieldHandle>(null);
   const lRecvRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const lDateRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const lDateRef = useRef<DateFieldHandle>(null);
   const lNotesRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const fRecvRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const fDateRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const fDateRef = useRef<DateFieldHandle>(null);
   const fNotesRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const sPriceRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const sDateRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const sDateRef = useRef<DateFieldHandle>(null);
 
   useEffect(() => {
     const initial = route.params?.initialSection as Section | undefined;
@@ -171,11 +173,7 @@ export function OperationsScreen() {
     }
   }, [pChainType, lType, fType, sType]);
 
-  useFocusEffect(
-    useCallback(() => {
-      void loadAll(false);
-    }, [loadAll])
-  );
+  useAutoReload(loadAll);
 
   const activeTypes = chainTypes.filter((c) => c.active);
   const typeNameMap = new Map(chainTypes.map((c) => [c.code, c.name]));
@@ -478,15 +476,7 @@ export function OperationsScreen() {
                   />
                 </View>
               </View>
-              <InputField
-                ref={pDateRef}
-                label={t("dateLabel")}
-                required
-                value={pDate}
-                onChangeText={setPDate}
-                returnKeyType="done"
-                onSubmitEditing={() => void submitPurchase()}
-              />
+              <DateField ref={pDateRef} label={t("dateLabel")} required value={pDate} onChangeText={setPDate} />
               {(purchaseChainsPreview > 0 || purchaseTotalPreview > 0) && (
                 <InfoBanner text={`≈ ${purchaseChainsPreview} ${t("chains")} (${chainsPerKg}/${t("kg")}) · ${t("totalLabel")} ${formatCurrency(purchaseTotalPreview)}`} />
               )}
@@ -494,7 +484,7 @@ export function OperationsScreen() {
             </SectionCard>
           )}
 
-          <SectionCard title={t("purchaseHistoryTitle")} subtitle={`${purchases.length} ${t("recordsSuffix")}`}>
+          <SectionCard subtitle={`${purchases.length} ${t("recordsSuffix")}`}>
             {purchases.length === 0 ? (
               <EmptyState text={t("noPurchasesYet")} />
             ) : (
@@ -570,16 +560,7 @@ export function OperationsScreen() {
                   />
                 </View>
               </View>
-              <InputField
-                ref={lDateRef}
-                label={t("dateLabel")}
-                required
-                value={lDate}
-                onChangeText={setLDate}
-                returnKeyType="next"
-                blurOnSubmit={false}
-                onSubmitEditing={() => lNotesRef.current?.focus()}
-              />
+              <DateField ref={lDateRef} label={t("dateLabel")} required value={lDate} onChangeText={setLDate} />
               <InputField
                 ref={lNotesRef}
                 label={t("notesLabel")}
@@ -600,7 +581,7 @@ export function OperationsScreen() {
             </SectionCard>
           )}
 
-          <SectionCard title={t("labourHistoryTitle")} subtitle={`${labourTxs.length} ${t("recordsSuffix")}`}>
+          <SectionCard subtitle={`${labourTxs.length} ${t("recordsSuffix")}`}>
             {labourTxs.length === 0 ? (
               <EmptyState text={t("noLabourTxYet")} />
             ) : (
@@ -694,16 +675,7 @@ export function OperationsScreen() {
                   const v = vendors.find((x) => x.id === fVendorId);
                 }}
               />
-              <InputField
-                ref={fDateRef}
-                label={t("dateLabel")}
-                required
-                value={fDate}
-                onChangeText={setFDate}
-                returnKeyType="next"
-                blurOnSubmit={false}
-                onSubmitEditing={() => fNotesRef.current?.focus()}
-              />
+              <DateField ref={fDateRef} label={t("dateLabel")} required value={fDate} onChangeText={setFDate} />
               <InputField
                 ref={fNotesRef}
                 label={t("notesLabel")}
@@ -717,7 +689,7 @@ export function OperationsScreen() {
             </SectionCard>
           )}
 
-          <SectionCard title={t("finishingHistoryTitle")} subtitle={`${finishingTxs.length} ${t("recordsSuffix")}`}>
+          <SectionCard subtitle={`${finishingTxs.length} ${t("recordsSuffix")}`}>
             {finishingTxs.length === 0 ? (
               <EmptyState text={t("noFinishingTxYet")} />
             ) : (
@@ -817,21 +789,13 @@ export function OperationsScreen() {
                   />
                 </View>
               </View>
-              <InputField
-                ref={sDateRef}
-                label={t("dateLabel")}
-                required
-                value={sDate}
-                onChangeText={setSDate}
-                returnKeyType="done"
-                onSubmitEditing={() => void submitSale()}
-              />
+              <DateField ref={sDateRef} label={t("dateLabel")} required value={sDate} onChangeText={setSDate} />
               {saleTotalPreview > 0 && <InfoBanner text={`${t("totalLabel")}: ${formatCurrency(saleTotalPreview)}`} />}
               <PrimaryButton title={t("saveSaleBtn")} onPress={submitSale} loading={submitting} />
             </SectionCard>
           )}
 
-          <SectionCard title={t("salesHistoryTitle")} subtitle={`${sales.length} ${t("recordsSuffix")}`}>
+          <SectionCard subtitle={`${sales.length} ${t("recordsSuffix")}`}>
             {sales.length === 0 ? (
               <EmptyState text={t("noSalesYet")} />
             ) : (
@@ -875,13 +839,12 @@ export function OperationsScreen() {
                 onChangeText={setXNote}
                 placeholder={t("expenseNotePlaceholder")}
               />
-              <InputField label={t("dateLabel")} required value={xDate} onChangeText={setXDate} returnKeyType="done" />
+              <DateField label={t("dateLabel")} required value={xDate} onChangeText={setXDate} />
               <PrimaryButton title={t("save")} onPress={submitExpense} loading={submitting} />
             </SectionCard>
           )}
 
           <SectionCard
-            title={t("expensesTitle")}
             subtitle={`${expenses.length} ${t("recordsSuffix")} · ${t("expensesTotalLabel")}: ${formatCurrency(expenses.reduce((a, x) => a + x.amount, 0))}`}
           >
             {expenses.length === 0 ? (

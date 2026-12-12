@@ -6,6 +6,10 @@ import { Card } from "@/components/ui/Card"
 import { DataTable } from "@/components/ui/DataTable"
 import { PageHeader } from "@/components/ui/PageHeader"
 import { useWebLanguage } from "@/lib/i18n"
+import { S } from "@/lib/form-styles"
+
+const FROM_KEY = "chaintrack_report_from"
+const DEFAULT_FROM = "2026-12-01"
 
 type Row = {
   year: number; month: number; revenue: number; purchaseAmount: number
@@ -20,11 +24,24 @@ export default function ReportsPage() {
   const { data: session } = useSession()
   const { t } = useWebLanguage()
   const [data, setData] = useState<Report | null>(null)
+  const [from, setFrom] = useState(DEFAULT_FROM)
+
+  useEffect(() => {
+    const saved = localStorage.getItem(FROM_KEY)
+    if (saved !== null) setFrom(saved)
+  }, [])
+
+  function changeFrom(v: string) {
+    setFrom(v)
+    localStorage.setItem(FROM_KEY, v)
+  }
 
   useEffect(() => {
     if (!session?.user) return
-    fetch("/api/monthly-revenue").then(r => (r.ok ? r.json() : null)).then(setData)
-  }, [session])
+    if (from !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(from)) return
+    const q = from ? `?from=${from}` : ""
+    fetch(`/api/monthly-revenue${q}`).then(r => (r.ok ? r.json() : null)).then(setData)
+  }, [session, from])
 
   if (!data) return <div className="p-6 text-sm text-[hsl(var(--foreground-muted))] animate-pulse">{t("loading")}</div>
 
@@ -35,7 +52,10 @@ export default function ReportsPage() {
   return (
     <div>
       <PageHeader title={t("reportsTitle")} subtitle={t("reportsSub")} />
-      <Card>
+      <Card
+        title={t("fromLabel")}
+        action={<input type="date" className={S.dateSm} value={from} onChange={e => changeFrom(e.target.value)} />}
+      >
         <DataTable
           columns={[t("monthCol"), t("salesCol"), t("kanniCol"), t("labourCostCol"), t("finishingCostCol"), t("expensesCol"), t("profitCol")]}
           rows={[

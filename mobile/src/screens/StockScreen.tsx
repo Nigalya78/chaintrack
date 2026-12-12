@@ -1,8 +1,9 @@
 import React, { useCallback, useRef, useState } from "react";
 import { Keyboard, StyleSheet, Switch, Text, TextInput, View } from "react-native";
-import { useFocusEffect } from "@react-navigation/native";
 import { useLanguage } from "../context/LanguageContext";
 import { mobileApi } from "../lib/api";
+import { DateField, type DateFieldHandle } from "../components/DateField";
+import { useAutoReload } from "../hooks/useAutoReload";
 import { COLORS, todayISO } from "../theme";
 import { BASE_LENGTH, FINISH_LENGTHS, finishedInvType, lengthLabel } from "../lib/lengths";
 import type { Adjustment, ChainTypeItem, InventoryItem, TypeBalance } from "../types";
@@ -63,7 +64,7 @@ export function StockScreen() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
 
-  const adjDateRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const adjDateRef = useRef<DateFieldHandle>(null);
   const adjReasonRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const typePerKgRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const editTypePerKgRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -106,11 +107,7 @@ export function StockScreen() {
     }
   }, [adjItem]);
 
-  useFocusEffect(
-    useCallback(() => {
-      void load(false);
-    }, [load])
-  );
+  useAutoReload(load);
 
   async function saveOB() {
     Keyboard.dismiss();
@@ -415,16 +412,7 @@ export function StockScreen() {
                   />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <InputField
-                    ref={adjDateRef}
-                    label={t("dateLabel")}
-                    required
-                    value={adjDate}
-                    onChangeText={setAdjDate}
-                    returnKeyType="next"
-                    blurOnSubmit={false}
-                    onSubmitEditing={() => adjReasonRef.current?.focus()}
-                  />
+                  <DateField ref={adjDateRef} label={t("dateLabel")} required value={adjDate} onChangeText={setAdjDate} />
                 </View>
               </View>
               <InputField
@@ -441,7 +429,7 @@ export function StockScreen() {
             </SectionCard>
           )}
 
-          <SectionCard title={t("adjustmentHistoryTitle")} subtitle={`${adjustments.length} ${t("recordsSuffix")}`}>
+          <SectionCard subtitle={`${adjustments.length} ${t("recordsSuffix")}`}>
             {adjustments.length === 0 ? (
               <EmptyState text={t("noAdjustmentsYet")} />
             ) : (
@@ -515,7 +503,6 @@ export function StockScreen() {
           )}
 
           <SectionCard
-            title={t("configuredChainTypesTitle")}
             subtitle={`${chainTypes.length} ${chainTypes.length !== 1 ? t("typePlural") : t("typeSingular")}`}
           >
             {chainTypes.map((ct, idx) => {

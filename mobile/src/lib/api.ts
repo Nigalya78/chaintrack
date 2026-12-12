@@ -104,13 +104,21 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  let res: Response;
-  try {
-    res = await fetch(`${baseUrl}${path}`, {
-      ...options,
-      headers,
-    });
-  } catch {
+  // Reads are retried: the first request after the server or database has been idle can fail.
+  // Writes are never retried, so an entry can't be saved twice.
+  const isRead = !options?.method || options.method === "GET";
+  const attempts = isRead ? 3 : 1;
+  let res: Response | null = null;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      res = await fetch(`${baseUrl}${path}`, { ...options, headers });
+    } catch {
+      res = null;
+    }
+    if ((res && res.status < 500) || attempt === attempts) break;
+    await new Promise((resolve) => setTimeout(resolve, attempt * 1500));
+  }
+  if (!res) {
     throw new Error(`Cannot reach server (${baseUrl}). Make sure backend is running or update Server URL.`);
   }
 
@@ -221,7 +229,8 @@ export const mobileApi = {
     if (to) q.set("to", to);
     return request<PersonTotals[]>(`/api/people-summary?${q.toString()}`);
   },
-  getMonthlyReport: () => request<MonthlyReport>("/api/monthly-revenue"),
+  getMonthlyReport: (from?: string) =>
+    request<MonthlyReport>(`/api/monthly-revenue${from ? `?from=${encodeURIComponent(from)}` : ""}`),
 
   listFinishingTransactions: () => request<FinishingTransaction[]>("/api/finishing-transactions"),
   createFinishingTransaction: (body: {

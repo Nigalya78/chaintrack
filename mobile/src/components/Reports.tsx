@@ -1,13 +1,17 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useFocusEffect } from "@react-navigation/native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useAutoReload } from "../hooks/useAutoReload";
 import { useLanguage } from "../context/LanguageContext";
 import { mobileApi } from "../lib/api";
 import { COLORS, formatCurrency } from "../theme";
+import { DateField } from "./DateField";
 import type { ChainTypeItem, MonthlyReport, PersonTotals } from "../types";
-import { EmptyState, InputField, SectionCard } from "./ui";
+import { EmptyState, SectionCard } from "./ui";
 
+const REPORT_FROM_KEY = "chaintrack_report_from";
+const DEFAULT_FROM = "2026-12-01";
 const n = (v: number | undefined) => (v ?? 0).toLocaleString("en-IN");
 const validDate = (v: string) => v === "" || /^\d{4}-\d{2}-\d{2}$/.test(v);
 const monthName = (y: number, m: number) =>
@@ -24,7 +28,16 @@ export type TotalsCtl = {
   setFrom: (v: string) => void;
   setTo: (v: string) => void;
   byId: Record<string, PersonTotals>;
+  sortByCount: boolean;
+  setSortByCount: (v: boolean) => void;
+  /** Keeps the server order (newest first) unless "Chain count" sorting is on. */
+  sort: <T extends { id: string }>(list: T[]) => T[];
 };
+
+/** One number per person for sorting: chains received (labour, finishing), sold (shop) or kg (supplier). */
+function chainScore(p: PersonTotals | undefined): number {
+  return Object.values(p?.byType ?? {}).reduce((sum, x) => sum + (x.received ?? x.sold ?? x.kg ?? 0), 0);
+}
 
 /** State for the filter on the Labourers / Vendors lists: date range + "total chains" view. */
 export function usePeopleTotals(kind: "labourers" | "vendors" | "shops"): TotalsCtl {
@@ -47,13 +60,13 @@ export function usePeopleTotals(kind: "labourers" | "vendors" | "shops"): Totals
   useEffect(() => {
     void load();
   }, [load]);
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load])
-  );
+  useAutoReload(load);
 
-  return { kind, open, setOpen, showTotals, setShowTotals, from, to, setFrom, setTo, byId };
+  const [sortByCount, setSortByCount] = useState(false);
+  const sort = <T extends { id: string }>(list: T[]): T[] =>
+    sortByCount && showTotals ? [...list].sort((a, b) => chainScore(byId[b.id]) - chainScore(byId[a.id])) : list;
+
+  return { kind, open, setOpen, showTotals, setShowTotals, from, to, setFrom, setTo, byId, sortByCount, setSortByCount, sort };
 }
 
 /** Small filter icon for a list card header. Highlighted while totals are shown. */
@@ -97,13 +110,38 @@ export function FilterPanel({ ctl }: { ctl: TotalsCtl }) {
           );
         })}
       </View>
+      <Text style={styles.sortLabel}>{t("sortByLabel")}</Text>
+      <View style={styles.segRow}>
+        {[
+          { label: t("sortNewestOpt"), value: false },
+          { label: t("sortCountOpt"), value: true },
+        ].map((o) => {
+          const active = (ctl.sortByCount && ctl.showTotals) === o.value;
+          return (
+            <TouchableOpacity
+              key={o.label}
+              onPress={() => {
+                ctl.setSortByCount(o.value);
+                // Sorting by count needs the counts on screen.
+                if (o.value) ctl.setShowTotals(true);
+              }}
+              activeOpacity={0.8}
+              style={[styles.seg, active && styles.segActive]}
+            >
+              <Text style={[styles.segText, active && styles.segTextActive]} numberOfLines={1}>
+                {o.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
       {ctl.showTotals && (
         <View style={styles.dates}>
           <View style={{ flex: 1 }}>
-            <InputField label={t("fromLabel")} value={ctl.from} onChangeText={ctl.setFrom} placeholder="YYYY-MM-DD" />
+            <DateField label={t("fromLabel")} value={ctl.from} onChangeText={ctl.setFrom} clearable />
           </View>
           <View style={{ flex: 1 }}>
-            <InputField label={t("toLabel")} value={ctl.to} onChangeText={ctl.setTo} placeholder="YYYY-MM-DD" />
+            <DateField label={t("toLabel")} value={ctl.to} onChangeText={ctl.setTo} clearable />
           </View>
         </View>
       )}
@@ -148,11 +186,27 @@ export function PersonTotalsLines({ ctl, id, chainTypes }: { ctl: TotalsCtl; id:
 export function MonthlyReportCard() {
   const { t } = useLanguage();
   const [data, setData] = useState<MonthlyReport | null>(null);
+  const [from, setFrom] = useState(DEFAULT_FROM);
+  const [loaded, setLoaded] = useState(false);
 
-  useFocusEffect(
+  useEffect(() => {
+    AsyncStorage.getItem(REPORT_FROM_KEY)
+      .then((v) => {
+        if (v !== null) setFrom(v);
+      })
+      .finally(() => setLoaded(true));
+  }, []);
+
+  function changeFrom(v: string) {
+    setFrom(v);
+    void AsyncStorage.setItem(REPORT_FROM_KEY, v);
+  }
+
+  useAutoReload(
     useCallback(() => {
-      mobileApi.getMonthlyReport().then(setData).catch(() => setData(null));
-    }, [])
+      if (!loaded || !validDate(from)) return;
+      mobileApi.getMonthlyReport(from || undefined).then(setData).catch(() => setData(null));
+    }, [loaded, from])
   );
 
   if (!data) return null;
@@ -160,6 +214,7 @@ export function MonthlyReportCard() {
 
   return (
     <SectionCard title={t("reportsTitle")} subtitle={t("reportsSub")}>
+      <DateField label={t("fromLabel")} value={from} onChangeText={changeFrom} clearable />
       {rows.length === 0 ? (
         <EmptyState text={t("noActivityInRange")} />
       ) : (
@@ -196,6 +251,7 @@ const styles = StyleSheet.create({
   segText: { fontSize: 12, fontWeight: "700", color: COLORS.navy },
   segTextActive: { color: "#FFFFFF" },
   totals: { marginTop: 4, gap: 1 },
+  sortLabel: { fontSize: 11, fontWeight: "700", color: COLORS.textMuted },
   lineType: { fontWeight: "700", color: COLORS.navy },
   row: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: COLORS.border, gap: 2 },
   rowHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },

@@ -2,9 +2,9 @@ import { lengthSlots } from "../lib/lengths";
 import { FilterIconButton, FilterPanel, PersonTotalsLines, usePeopleTotals } from "../components/Reports";
 import React, { useCallback, useRef, useState } from "react";
 import { Keyboard, StyleSheet, Text, TextInput, View } from "react-native";
-import { useFocusEffect } from "@react-navigation/native";
 import { useLanguage } from "../context/LanguageContext";
 import { mobileApi } from "../lib/api";
+import { useAutoReload } from "../hooks/useAutoReload";
 import { COLORS } from "../theme";
 import type { ChainTypeItem, Labourer, Shop, Supplier, Vendor } from "../types";
 import {
@@ -123,11 +123,7 @@ export function DirectoryScreen() {
     }
   }, []);
 
-  useFocusEffect(
-    useCallback(() => {
-      void loadAll(false);
-    }, [loadAll])
-  );
+  useAutoReload(loadAll);
 
   function resetForm() {
     setFName("");
@@ -406,12 +402,12 @@ export function DirectoryScreen() {
       )}
 
       {tab === "labourers" && (
-        <SectionCard title={t("statLabourers")} subtitle={`${labourers.length} ${t("workersSuffix")}`} action={<FilterIconButton ctl={labTotals} />}>
+        <SectionCard subtitle={`${labourers.length} ${t("workersSuffix")}`} action={<FilterIconButton ctl={labTotals} />}>
           <FilterPanel ctl={labTotals} />
           {labourers.length === 0 ? (
             <EmptyState text={t("noLabourersYet")} />
           ) : (
-            labourers.map((item, idx) => (
+            labTotals.sort(labourers).map((item, idx) => (
               <View key={item.id} style={[styles.row, idx === labourers.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
                 <View style={{ flex: 1 }}>
                   <View style={styles.rowTop}>
@@ -434,12 +430,12 @@ export function DirectoryScreen() {
       )}
 
       {tab === "vendors" && (
-        <SectionCard title={t("tabDirVendors")} subtitle={`${vendors.length} ${t("recordsSuffix")}`} action={<FilterIconButton ctl={venTotals} />}>
+        <SectionCard subtitle={`${vendors.length} ${t("recordsSuffix")}`} action={<FilterIconButton ctl={venTotals} />}>
           <FilterPanel ctl={venTotals} />
           {vendors.length === 0 ? (
             <EmptyState text={t("noVendorsYet")} />
           ) : (
-            vendors.map((item, idx) => (
+            venTotals.sort(vendors).map((item, idx) => (
               <View key={`${item.type}-${item.id}`} style={[styles.row, idx === vendors.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
                 <View style={{ flex: 1 }}>
                   <View style={styles.rowTop}>
@@ -464,12 +460,12 @@ export function DirectoryScreen() {
       )}
 
       {tab === "shops" && (
-        <SectionCard title={t("tabDirShops")} subtitle={`${shops.length} ${t("outletsSuffix")}`} action={<FilterIconButton ctl={shopTotals} />}>
+        <SectionCard subtitle={`${shops.length} ${t("outletsSuffix")}`} action={<FilterIconButton ctl={shopTotals} />}>
           <FilterPanel ctl={shopTotals} />
           {shops.length === 0 ? (
             <EmptyState text={t("noShopsYet")} />
           ) : (
-            shops.map((item, idx) => (
+            shopTotals.sort(shops).map((item, idx) => (
               <View key={item.id} style={[styles.row, idx === shops.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
                 <View style={{ flex: 1 }}>
                   <View style={styles.rowTop}>
@@ -493,12 +489,12 @@ export function DirectoryScreen() {
       )}
 
       {tab === "suppliers" && (
-        <SectionCard title={t("tabDirSuppliers")} subtitle={`${suppliers.length} ${t("suppliersCountSuffix")}`} action={<FilterIconButton ctl={supTotals} />}>
+        <SectionCard subtitle={`${suppliers.length} ${t("suppliersCountSuffix")}`} action={<FilterIconButton ctl={supTotals} />}>
           <FilterPanel ctl={supTotals} />
           {suppliers.length === 0 ? (
             <EmptyState text={t("noSuppliersYet")} />
           ) : (
-            suppliers.map((item, idx) => (
+            supTotals.sort(suppliers).map((item, idx) => (
               <View key={item.id} style={[styles.row, idx === suppliers.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.rowTitle}>{item.name}</Text>
