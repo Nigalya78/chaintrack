@@ -312,10 +312,10 @@ export const TRANSLATIONS = {
 
     // Directory
     tabDirLabour: "Labour",
-    tabDirVendors: "Vendors",
+    tabDirVendors: "Finishing",
     tabDirShops: "Shops",
     tabDirSuppliers: "Suppliers",
-    allVendorsTitle: "All Vendors",
+    allVendorsTitle: "Finishing",
     vendorTypeLabel: "Vendor Type",
     vendorSupplier: "Supplier",
     vendorFinishing: "Finishing Vendor",
@@ -330,7 +330,7 @@ export const TRANSLATIONS = {
     workersSuffix: "workers",
     outletsSuffix: "outlets",
     noLabourersYet: "No labourers added yet.",
-    noVendorsYet: "No vendors added yet.",
+    noVendorsYet: "No finishing vendors added yet.",
     noShopsYet: "No shops added yet.",
     noSuppliersYet: "No suppliers added yet.",
     updateDetailsSub: "Update details and save changes",
@@ -673,10 +673,10 @@ export const TRANSLATIONS = {
 
     // Directory
     tabDirLabour: "ஆட்கள்",
-    tabDirVendors: "வியாபாரி",
+    tabDirVendors: "பினிஷிங்",
     tabDirShops: "கடைகள்",
     tabDirSuppliers: "சப்ளையர்",
-    allVendorsTitle: "வியாபாரிகள்",
+    allVendorsTitle: "பினிஷிங்",
     vendorTypeLabel: "வியாபாரி வகை",
     vendorSupplier: "சப்ளையர்",
     vendorFinishing: "பினிஷிங்",
@@ -691,7 +691,7 @@ export const TRANSLATIONS = {
     workersSuffix: "ஆட்கள்",
     outletsSuffix: "கடைகள்",
     noLabourersYet: "தொழிலாளர்கள் யாரும் சேர்க்கப்படவில்லை.",
-    noVendorsYet: "வியாபாரிகள் யாரும் சேர்க்கப்படவில்லை.",
+    noVendorsYet: "பினிஷிங் செய்பவர்கள் யாரும் சேர்க்கப்படவில்லை.",
     noShopsYet: "கடைகள் எதுவும் சேர்க்கப்படவில்லை.",
     noSuppliersYet: "சப்ளையர்கள் யாரும் சேர்க்கப்படவில்லை.",
     updateDetailsSub: "விவரங்களை திருத்தி சேமிக்கவும்",

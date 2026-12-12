@@ -455,18 +455,22 @@ export function DirectoryScreen() {
           ) : (
             venTotals.apply(vendors).map((item, idx, shown) => (
               <View key={`${item.type}-${item.id}`} style={[styles.row, idx === shown.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
-                <View style={{ flex: 1 }}>
+                {/* Tap to show or hide the phone number. */}
+                <TouchableOpacity
+                  style={{ flex: 1 }}
+                  activeOpacity={0.7}
+                  onPress={() => setPhoneFor((p) => (p === item.id ? null : item.id))}
+                >
                   <View style={styles.rowTop}>
                     <Text style={styles.rowTitle}>{item.name}</Text>
                     {"active" in item && item.active === false ? <Badge label={t("inactive")} tone="muted" /> : null}
                   </View>
                   <Text style={styles.rowSub}>
-                    {item.phone || t("noPhone")}
-                    {item.area ? ` · ${item.area}` : ""}
-                    {item.type === "FINISHING" ? ` · ${formatRatesSummary(chainTypes, item, t("noRatesSet"))}` : ""}
+                    {[item.area, formatRatesSummary(chainTypes, item, t("noRatesSet"))].filter(Boolean).join(" · ")}
                   </Text>
+                  {phoneFor === item.id ? <Text style={styles.rowPhone}>{item.phone || t("noPhone")}</Text> : null}
                   <PersonTotalsLines ctl={venTotals} id={item.id} chainTypes={chainTypes} />
-                </View>
+                </TouchableOpacity>
                 <RowActions
                   onEdit={() => openEditVendor(item)}
                   onDelete={() => requestDelete(item.name, () => mobileApi.deleteVendor(item.id, item.type).then(() => undefined))}
@@ -487,17 +491,22 @@ export function DirectoryScreen() {
           ) : (
             shopTotals.apply(shops).map((item, idx, shown) => (
               <View key={item.id} style={[styles.row, idx === shown.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
-                <View style={{ flex: 1 }}>
+                {/* Tap to show or hide the phone number. */}
+                <TouchableOpacity
+                  style={{ flex: 1 }}
+                  activeOpacity={0.7}
+                  onPress={() => setPhoneFor((p) => (p === item.id ? null : item.id))}
+                >
                   <View style={styles.rowTop}>
                     <Text style={styles.rowTitle}>{item.name}</Text>
                     {item.active === false ? <Badge label={t("inactive")} tone="muted" /> : null}
                   </View>
                   <Text style={styles.rowSub}>
-                    {item.phone || t("noPhone")}
-                    {item.area ? ` · ${item.area}` : ""} · {formatRatesSummary(chainTypes, item, t("noRatesSet"))}
+                    {[item.area, formatRatesSummary(chainTypes, item, t("noRatesSet"))].filter(Boolean).join(" · ")}
                   </Text>
+                  {phoneFor === item.id ? <Text style={styles.rowPhone}>{item.phone || t("noPhone")}</Text> : null}
                   <PersonTotalsLines ctl={shopTotals} id={item.id} chainTypes={chainTypes} />
-                </View>
+                </TouchableOpacity>
                 <RowActions
                   onEdit={() => openEditShop(item)}
                   onDelete={() => requestDelete(item.name, () => mobileApi.deleteShop(item.id).then(() => undefined))}
