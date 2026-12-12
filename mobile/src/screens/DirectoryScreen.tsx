@@ -1,5 +1,5 @@
 import { lengthSlots } from "../lib/lengths";
-import { FilterIconButton, FilterPanel, PersonTotalsLines, usePeopleTotals } from "../components/Reports";
+import { FilterBar, PersonTotalsLines, useDirectoryFilter } from "../components/DirectoryFilter";
 import React, { useCallback, useRef, useState } from "react";
 import { Keyboard, StyleSheet, Text, TextInput, View } from "react-native";
 import { useLanguage } from "../context/LanguageContext";
@@ -65,10 +65,10 @@ function formatRatesSummary(
 export function DirectoryScreen() {
   const { t } = useLanguage();
   const [tab, setTab] = useState<DirTab>("labourers");
-  const labTotals = usePeopleTotals("labourers");
-  const venTotals = usePeopleTotals("vendors");
-  const shopTotals = usePeopleTotals("shops");
-  const supTotals = usePeopleTotals("vendors");
+  const labTotals = useDirectoryFilter("labourers");
+  const venTotals = useDirectoryFilter("vendors");
+  const shopTotals = useDirectoryFilter("shops");
+  const supTotals = useDirectoryFilter("suppliers");
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [showAdd, setShowAdd] = useState(false);
@@ -377,6 +377,15 @@ export function DirectoryScreen() {
             ? t("tabDirShops")
             : t("tabDirSuppliers")
         }
+        subtitle={
+          tab === "labourers"
+            ? `${labourers.length} ${t("workersSuffix")}`
+            : tab === "vendors"
+            ? `${vendors.length} ${t("recordsSuffix")}`
+            : tab === "shops"
+            ? `${shops.length} ${t("outletsSuffix")}`
+            : `${suppliers.length} ${t("suppliersCountSuffix")}`
+        }
         action={
           <PrimaryButton
             title={showAdd ? t("cancel") : t("add")}
@@ -401,14 +410,16 @@ export function DirectoryScreen() {
         </SectionCard>
       )}
 
+      {tab === "labourers" && <FilterBar ctl={labTotals} chainTypes={chainTypes} />}
+
       {tab === "labourers" && (
-        <SectionCard subtitle={`${labourers.length} ${t("workersSuffix")}`} action={<FilterIconButton ctl={labTotals} />}>
-          <FilterPanel ctl={labTotals} />
+        <SectionCard>
+          {labourers.length > 0 && labTotals.apply(labourers).length === 0 ? <EmptyState text={t("noMatches")} /> : null}
           {labourers.length === 0 ? (
             <EmptyState text={t("noLabourersYet")} />
           ) : (
-            labTotals.sort(labourers).map((item, idx) => (
-              <View key={item.id} style={[styles.row, idx === labourers.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
+            labTotals.apply(labourers).map((item, idx, shown) => (
+              <View key={item.id} style={[styles.row, idx === shown.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
                 <View style={{ flex: 1 }}>
                   <View style={styles.rowTop}>
                     <Text style={styles.rowTitle}>{item.name}</Text>
@@ -429,14 +440,16 @@ export function DirectoryScreen() {
         </SectionCard>
       )}
 
+      {tab === "vendors" && <FilterBar ctl={venTotals} chainTypes={chainTypes} />}
+
       {tab === "vendors" && (
-        <SectionCard subtitle={`${vendors.length} ${t("recordsSuffix")}`} action={<FilterIconButton ctl={venTotals} />}>
-          <FilterPanel ctl={venTotals} />
+        <SectionCard>
+          {vendors.length > 0 && venTotals.apply(vendors).length === 0 ? <EmptyState text={t("noMatches")} /> : null}
           {vendors.length === 0 ? (
             <EmptyState text={t("noVendorsYet")} />
           ) : (
-            venTotals.sort(vendors).map((item, idx) => (
-              <View key={`${item.type}-${item.id}`} style={[styles.row, idx === vendors.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
+            venTotals.apply(vendors).map((item, idx, shown) => (
+              <View key={`${item.type}-${item.id}`} style={[styles.row, idx === shown.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
                 <View style={{ flex: 1 }}>
                   <View style={styles.rowTop}>
                     <Text style={styles.rowTitle}>{item.name}</Text>
@@ -459,14 +472,16 @@ export function DirectoryScreen() {
         </SectionCard>
       )}
 
+      {tab === "shops" && <FilterBar ctl={shopTotals} chainTypes={chainTypes} />}
+
       {tab === "shops" && (
-        <SectionCard subtitle={`${shops.length} ${t("outletsSuffix")}`} action={<FilterIconButton ctl={shopTotals} />}>
-          <FilterPanel ctl={shopTotals} />
+        <SectionCard>
+          {shops.length > 0 && shopTotals.apply(shops).length === 0 ? <EmptyState text={t("noMatches")} /> : null}
           {shops.length === 0 ? (
             <EmptyState text={t("noShopsYet")} />
           ) : (
-            shopTotals.sort(shops).map((item, idx) => (
-              <View key={item.id} style={[styles.row, idx === shops.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
+            shopTotals.apply(shops).map((item, idx, shown) => (
+              <View key={item.id} style={[styles.row, idx === shown.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
                 <View style={{ flex: 1 }}>
                   <View style={styles.rowTop}>
                     <Text style={styles.rowTitle}>{item.name}</Text>
@@ -488,14 +503,16 @@ export function DirectoryScreen() {
         </SectionCard>
       )}
 
+      {tab === "suppliers" && <FilterBar ctl={supTotals} chainTypes={chainTypes} />}
+
       {tab === "suppliers" && (
-        <SectionCard subtitle={`${suppliers.length} ${t("suppliersCountSuffix")}`} action={<FilterIconButton ctl={supTotals} />}>
-          <FilterPanel ctl={supTotals} />
+        <SectionCard>
+          {suppliers.length > 0 && supTotals.apply(suppliers).length === 0 ? <EmptyState text={t("noMatches")} /> : null}
           {suppliers.length === 0 ? (
             <EmptyState text={t("noSuppliersYet")} />
           ) : (
-            supTotals.sort(suppliers).map((item, idx) => (
-              <View key={item.id} style={[styles.row, idx === suppliers.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
+            supTotals.apply(suppliers).map((item, idx, shown) => (
+              <View key={item.id} style={[styles.row, idx === shown.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.rowTitle}>{item.name}</Text>
                   <Text style={styles.rowSub}>
