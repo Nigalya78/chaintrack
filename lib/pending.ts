@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma"
 
-// Chains still with a person, per chain type: opening balance + given - received.
+// Per person and chain type: chains returned (all entries) and chains still with them.
+// Pending = opening balance + given - received.
 // The opening balance is also how a figure is corrected to match a physical count.
 export type Pending = Record<string, number>
 
@@ -30,9 +31,13 @@ export async function labourPending(businessId: string) {
     }),
   ])
   const map = new Map<string, Pending>()
+  const returned = new Map<string, Pending>()
   for (const o of openings) for (const [code, v] of Object.entries(fromOpening(o))) add(map, o.labourerId, code, v)
-  for (const s of sums) add(map, s.labourerId, s.chainType, (s._sum.chainsGiven ?? 0) - (s._sum.chainsReceived ?? 0))
-  return map
+  for (const s of sums) {
+    add(map, s.labourerId, s.chainType, (s._sum.chainsGiven ?? 0) - (s._sum.chainsReceived ?? 0))
+    add(returned, s.labourerId, s.chainType, s._sum.chainsReceived ?? 0)
+  }
+  return { pending: map, returned }
 }
 
 export async function finishingPending(businessId: string) {
@@ -45,7 +50,11 @@ export async function finishingPending(businessId: string) {
     }),
   ])
   const map = new Map<string, Pending>()
+  const returned = new Map<string, Pending>()
   for (const o of openings) for (const [code, v] of Object.entries(fromOpening(o))) add(map, o.vendorId, code, v)
-  for (const s of sums) add(map, s.vendorId, s.chainType, (s._sum.chainsGiven ?? 0) - (s._sum.finishedChainsReceived ?? 0))
-  return map
+  for (const s of sums) {
+    add(map, s.vendorId, s.chainType, (s._sum.chainsGiven ?? 0) - (s._sum.finishedChainsReceived ?? 0))
+    add(returned, s.vendorId, s.chainType, s._sum.finishedChainsReceived ?? 0)
+  }
+  return { pending: map, returned }
 }

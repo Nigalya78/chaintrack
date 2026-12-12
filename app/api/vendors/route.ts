@@ -22,7 +22,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Business not found" }, { status: 404 })
     }
 
-    const [suppliers, finishingVendors, pending] = await Promise.all([
+    const [suppliers, finishingVendors, chains] = await Promise.all([
       prisma.supplier.findMany({
         where: { businessId: business.id },
         select: {
@@ -71,7 +71,8 @@ export async function GET(request: Request) {
         rateOt: v.rateOt,
         rateMedium: v.rateMedium,
         rates: extractRates(v),
-        pending: pending.get(v.id) ?? {},
+        pending: chains.pending.get(v.id) ?? {},
+        returned: chains.returned.get(v.id) ?? {},
       })),
     ]
 

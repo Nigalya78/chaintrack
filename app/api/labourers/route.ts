@@ -22,7 +22,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Business not found" }, { status: 404 })
     }
 
-    const [labourers, pending] = await Promise.all([
+    const [labourers, chains] = await Promise.all([
       prisma.labourer.findMany({
         where: { businessId: business.id },
         orderBy: [{ createdAt: "desc" }, { name: "asc" }, { id: "asc" }],
@@ -34,7 +34,8 @@ export async function GET(request: Request) {
       labourers.map((l) => ({
         ...l,
         rates: extractRates(l),
-        pending: pending.get(l.id) ?? {},
+        pending: chains.pending.get(l.id) ?? {},
+        returned: chains.returned.get(l.id) ?? {},
       }))
     )
   } catch (error) {

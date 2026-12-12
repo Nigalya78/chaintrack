@@ -61,12 +61,12 @@ function formatRatesSummary(
   return parts.length > 0 ? parts.join(" · ") : emptyText;
 }
 
-/** Chains still with a person, e.g. "Pending: OT 20 · Medium 0". */
-function formatPending(chainTypes: ChainTypeItem[], pending: Record<string, number> | undefined, label: string): string {
-  const parts = chainTypes
+/** Counts per chain type on one line, e.g. "OT 340 M 0". */
+function formatCounts(chainTypes: ChainTypeItem[], counts: Record<string, number> | undefined): string {
+  return chainTypes
     .filter((c) => c.active)
-    .map((c) => `${c.name} ${(pending?.[c.code] ?? 0).toLocaleString("en-IN")}`);
-  return `${label}: ${parts.join(" · ")}`;
+    .map((c) => `${c.code === "MEDIUM" ? "M" : c.name} ${(counts?.[c.code] ?? 0).toLocaleString("en-IN")}`)
+    .join(" ");
 }
 
 export function DirectoryScreen() {
@@ -442,7 +442,9 @@ export function DirectoryScreen() {
                     <Text style={styles.rowTitle}>{item.name}</Text>
                     {item.active === false ? <Badge label={t("inactive")} tone="muted" /> : null}
                   </View>
-                  <Text style={styles.rowSub}>{formatPending(chainTypes, item.pending, t("pendingLabel"))}</Text>
+                  <Text style={styles.rowSub}>
+                    {t("returnedLabel")}: {formatCounts(chainTypes, item.returned)} | {t("pendingLabel")}: {formatCounts(chainTypes, item.pending)}
+                  </Text>
                   {phoneFor === item.id ? (
                     <>
                       <Text style={styles.rowSub}>{formatRatesSummary(chainTypes, item, t("noRatesSet"), false)}</Text>
@@ -482,7 +484,8 @@ export function DirectoryScreen() {
                     {"active" in item && item.active === false ? <Badge label={t("inactive")} tone="muted" /> : null}
                   </View>
                   <Text style={styles.rowSub}>
-                    {formatPending(chainTypes, "pending" in item ? item.pending : undefined, t("pendingLabel"))}
+                    {t("returnedLabel")}: {formatCounts(chainTypes, "returned" in item ? item.returned : undefined)} | {t("pendingLabel")}:{" "}
+                    {formatCounts(chainTypes, "pending" in item ? item.pending : undefined)}
                   </Text>
                   {phoneFor === item.id ? (
                     <>

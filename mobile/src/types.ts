@@ -72,6 +72,8 @@ export type OpeningBalance = {
 export type Labourer = {
   /** Chains still with this person, per chain type. */
   pending?: Record<string, number>;
+  /** Chains this person has returned, per chain type. */
+  returned?: Record<string, number>;
   id: string;
   name: string;
   phone: string | null;
@@ -84,6 +86,8 @@ export type Labourer = {
 export type FinishingVendor = {
   /** Chains still with this person, per chain type. */
   pending?: Record<string, number>;
+  /** Chains this person has returned, per chain type. */
+  returned?: Record<string, number>;
   id: string;
   name: string;
   phone: string | null;
@@ -97,6 +101,8 @@ export type FinishingVendor = {
 export type Vendor = {
   /** Chains still with this person, per chain type. */
   pending?: Record<string, number>;
+  /** Chains this person has returned, per chain type. */
+  returned?: Record<string, number>;
   active?: boolean;
   id: string;
   name: string;
