@@ -61,6 +61,14 @@ function formatRatesSummary(
   return parts.length > 0 ? parts.join(" · ") : emptyText;
 }
 
+/** Chains still with a person, e.g. "Pending: OT 20 · Medium 0". */
+function formatPending(chainTypes: ChainTypeItem[], pending: Record<string, number> | undefined, label: string): string {
+  const parts = chainTypes
+    .filter((c) => c.active)
+    .map((c) => `${c.name} ${(pending?.[c.code] ?? 0).toLocaleString("en-IN")}`);
+  return `${label}: ${parts.join(" · ")}`;
+}
+
 export function DirectoryScreen() {
   const { t } = useLanguage();
   const [tab, setTab] = useState<DirTab>("labourers");
@@ -424,7 +432,7 @@ export function DirectoryScreen() {
           ) : (
             labTotals.apply(labourers).map((item, idx, shown) => (
               <View key={item.id} style={[styles.row, idx === shown.length - 1 && { borderBottomWidth: 0, paddingBottom: 2 }]}>
-                {/* Tap the labourer to show or hide the phone number. */}
+                {/* Tap the labourer to show or hide prices and phone number. */}
                 <TouchableOpacity
                   style={{ flex: 1 }}
                   activeOpacity={0.7}
@@ -434,8 +442,13 @@ export function DirectoryScreen() {
                     <Text style={styles.rowTitle}>{item.name}</Text>
                     {item.active === false ? <Badge label={t("inactive")} tone="muted" /> : null}
                   </View>
-                  <Text style={styles.rowSub}>{formatRatesSummary(chainTypes, item, t("noRatesSet"), false)}</Text>
-                  {phoneFor === item.id ? <Text style={styles.rowPhone}>{item.phone || t("noPhone")}</Text> : null}
+                  <Text style={styles.rowSub}>{formatPending(chainTypes, item.pending, t("pendingLabel"))}</Text>
+                  {phoneFor === item.id ? (
+                    <>
+                      <Text style={styles.rowSub}>{formatRatesSummary(chainTypes, item, t("noRatesSet"), false)}</Text>
+                      <Text style={styles.rowPhone}>{item.phone || t("noPhone")}</Text>
+                    </>
+                  ) : null}
                   <PersonTotalsLines ctl={labTotals} id={item.id} chainTypes={chainTypes} />
                 </TouchableOpacity>
                 <RowActions
@@ -469,9 +482,16 @@ export function DirectoryScreen() {
                     {"active" in item && item.active === false ? <Badge label={t("inactive")} tone="muted" /> : null}
                   </View>
                   <Text style={styles.rowSub}>
-                    {[item.area, formatRatesSummary(chainTypes, item, t("noRatesSet"))].filter(Boolean).join(" · ")}
+                    {formatPending(chainTypes, "pending" in item ? item.pending : undefined, t("pendingLabel"))}
                   </Text>
-                  {phoneFor === item.id ? <Text style={styles.rowPhone}>{item.phone || t("noPhone")}</Text> : null}
+                  {phoneFor === item.id ? (
+                    <>
+                      <Text style={styles.rowSub}>
+                        {[item.area, formatRatesSummary(chainTypes, item, t("noRatesSet"))].filter(Boolean).join(" · ")}
+                      </Text>
+                      <Text style={styles.rowPhone}>{item.phone || t("noPhone")}</Text>
+                    </>
+                  ) : null}
                   <PersonTotalsLines ctl={venTotals} id={item.id} chainTypes={chainTypes} />
                 </TouchableOpacity>
                 <RowActions

@@ -4,6 +4,7 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getAuthUserId } from "@/lib/mobile-auth"
 import { buildRatesPayload, extractRates } from "@/lib/chain-types"
+import { finishingPending } from "@/lib/pending"
 
 export async function GET(request: Request) {
   try {
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Business not found" }, { status: 404 })
     }
 
-    const [suppliers, finishingVendors] = await Promise.all([
+    const [suppliers, finishingVendors, pending] = await Promise.all([
       prisma.supplier.findMany({
         where: { businessId: business.id },
         select: {
@@ -46,6 +47,7 @@ export async function GET(request: Request) {
         },
         orderBy: [{ createdAt: "desc" }, { name: "asc" }, { id: "asc" }],
       }),
+      finishingPending(business.id),
     ])
 
     const vendors = [
@@ -69,6 +71,7 @@ export async function GET(request: Request) {
         rateOt: v.rateOt,
         rateMedium: v.rateMedium,
         rates: extractRates(v),
+        pending: pending.get(v.id) ?? {},
       })),
     ]
 

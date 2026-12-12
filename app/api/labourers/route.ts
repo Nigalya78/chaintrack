@@ -4,6 +4,7 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getAuthUserId } from "@/lib/mobile-auth"
 import { buildRatesPayload, extractRates } from "@/lib/chain-types"
+import { labourPending } from "@/lib/pending"
 
 export async function GET(request: Request) {
   try {
@@ -21,15 +22,19 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Business not found" }, { status: 404 })
     }
 
-    const labourers = await prisma.labourer.findMany({
-      where: { businessId: business.id },
-      orderBy: [{ createdAt: "desc" }, { name: "asc" }, { id: "asc" }],
-    })
+    const [labourers, pending] = await Promise.all([
+      prisma.labourer.findMany({
+        where: { businessId: business.id },
+        orderBy: [{ createdAt: "desc" }, { name: "asc" }, { id: "asc" }],
+      }),
+      labourPending(business.id),
+    ])
 
     return NextResponse.json(
       labourers.map((l) => ({
         ...l,
         rates: extractRates(l),
+        pending: pending.get(l.id) ?? {},
       }))
     )
   } catch (error) {
