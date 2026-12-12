@@ -1,7 +1,7 @@
 import { lengthSlots } from "../lib/lengths";
 import { FilterBar, PersonTotalsLines, useDirectoryFilter } from "../components/DirectoryFilter";
 import React, { useCallback, useRef, useState } from "react";
-import { Keyboard, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Keyboard, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useLanguage } from "../context/LanguageContext";
 import { mobileApi } from "../lib/api";
 import { useAutoReload } from "../hooks/useAutoReload";
@@ -97,6 +97,7 @@ export function DirectoryScreen() {
   const [fArea, setFArea] = useState("");
   const [fVendorType, setFVendorType] = useState<"SUPPLIER" | "FINISHING">("FINISHING");
   const [fRates, setFRates] = useState<Record<string, string>>({});
+  const [fActive, setFActive] = useState(true);
 
   const phoneRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const areaRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -159,7 +160,7 @@ export function DirectoryScreen() {
 
       if (kind === "labourers") {
         if (isEdit && editId) {
-          await mobileApi.updateLabourer(editId, { name: fName, phone: fPhone, rates });
+          await mobileApi.updateLabourer(editId, { name: fName, phone: fPhone, rates, active: fActive });
         } else {
           await mobileApi.createLabourer({ name: fName, phone: fPhone, rates });
         }
@@ -174,6 +175,7 @@ export function DirectoryScreen() {
         if (isEdit && editId) {
           await mobileApi.updateVendor(editId, {
             type: fVendorType,
+            active: fActive,
             name: fName,
             phone: fPhone,
             area: fArea,
@@ -190,7 +192,7 @@ export function DirectoryScreen() {
         }
       } else if (kind === "shops") {
         if (isEdit && editId) {
-          await mobileApi.updateShop(editId, { name: fName, phone: fPhone, area: fArea, rates });
+          await mobileApi.updateShop(editId, { name: fName, phone: fPhone, area: fArea, rates, active: fActive });
         } else {
           await mobileApi.createShop({ name: fName, phone: fPhone, area: fArea, rates });
         }
@@ -242,6 +244,7 @@ export function DirectoryScreen() {
     setFName(item.name);
     setFPhone(item.phone || "");
     setFRates(buildRatesStrings(chainTypes, item));
+    setFActive(item.active !== false);
     setEditModalOpen(true);
   }
 
@@ -254,6 +257,7 @@ export function DirectoryScreen() {
     setFPhone(item.phone || "");
     setFArea(item.area || "");
     setFRates(buildRatesStrings(chainTypes, item));
+    setFActive(item.active !== false);
     setEditModalOpen(true);
   }
 
@@ -265,6 +269,7 @@ export function DirectoryScreen() {
     setFPhone(item.phone || "");
     setFArea(item.area || "");
     setFRates(buildRatesStrings(chainTypes, item));
+    setFActive(item.active !== false);
     setEditModalOpen(true);
   }
 
@@ -331,6 +336,12 @@ export function DirectoryScreen() {
               placeholder="0.00"
             />
           ))}
+        {isEdit && kind !== "suppliers" && (
+          <View style={styles.activeRow}>
+            <Text style={styles.rowTitle}>{t("active")}</Text>
+            <Switch value={fActive} onValueChange={setFActive} trackColor={{ true: COLORS.gold, false: COLORS.border }} thumbColor="#FFFFFF" />
+          </View>
+        )}
       </>
     );
   }
@@ -586,6 +597,7 @@ const styles = StyleSheet.create({
   rowTop: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 3 },
   rowTitle: { fontSize: 14, fontWeight: "700", color: COLORS.navy },
   rowSub: { fontSize: 12, color: COLORS.textMuted },
+  activeRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 4, marginBottom: 10 },
   rowPhone: { fontSize: 13, fontWeight: "700", color: COLORS.navy, marginTop: 3 },
   dialogFooter: { flexDirection: "row", gap: 10, marginTop: 4 },
 });

@@ -132,6 +132,7 @@ export async function PUT(
           rateOt: rateData.rateOt,
           rateMedium: rateData.rateMedium,
           rates: rateData.rates,
+          ...(typeof body.active === "boolean" ? { active: body.active } : {}),
         },
       })
       return NextResponse.json({ ...updated, type: "FINISHING", rates: extractRates(updated) })

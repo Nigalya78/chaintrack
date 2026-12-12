@@ -261,7 +261,7 @@ export const mobileApi = {
   listLabourers: () => request<Labourer[]>("/api/labourers"),
   createLabourer: (body: { name: string; phone?: string; rates?: Record<string, number> }) =>
     request<Labourer>("/api/labourers", { method: "POST", body: JSON.stringify(body) }),
-  updateLabourer: (id: string, body: { name: string; phone?: string; rates?: Record<string, number> }) =>
+  updateLabourer: (id: string, body: { name: string; phone?: string; rates?: Record<string, number>; active?: boolean }) =>
     request<Labourer>(`/api/labourers/${id}`, { method: "PUT", body: JSON.stringify(body) }),
   deleteLabourer: (id: string) =>
     request<{ success: boolean }>(`/api/labourers/${id}`, { method: "DELETE" }),
@@ -279,6 +279,7 @@ export const mobileApi = {
     id: string,
     body: {
       type: "SUPPLIER" | "FINISHING";
+      active?: boolean;
       name: string;
       phone?: string;
       area?: string;
@@ -291,7 +292,7 @@ export const mobileApi = {
   listShops: () => request<Shop[]>("/api/shops"),
   createShop: (body: { name: string; phone?: string; area?: string; rates?: Record<string, number> }) =>
     request<Shop>("/api/shops", { method: "POST", body: JSON.stringify(body) }),
-  updateShop: (id: string, body: { name: string; phone?: string; area?: string; rates?: Record<string, number> }) =>
+  updateShop: (id: string, body: { name: string; phone?: string; area?: string; rates?: Record<string, number>; active?: boolean }) =>
     request<Shop>(`/api/shops/${id}`, { method: "PUT", body: JSON.stringify(body) }),
   deleteShop: (id: string) =>
     request<{ success: boolean }>(`/api/shops/${id}`, { method: "DELETE" }),

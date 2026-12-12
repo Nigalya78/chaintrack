@@ -91,6 +91,7 @@ export type FinishingVendor = {
 };
 
 export type Vendor = {
+  active?: boolean;
   id: string;
   name: string;
   phone: string | null;
