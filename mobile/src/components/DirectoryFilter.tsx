@@ -22,7 +22,6 @@ type Filters = {
   to: string;
   chainType: string; // "" = all chain types
   status: "all" | "active" | "inactive";
-  vendorType: "all" | "FINISHING" | "SUPPLIER";
   showTotals: boolean;
   onlyWithEntries: boolean;
 };
@@ -34,7 +33,6 @@ const DEFAULTS: Filters = {
   to: "",
   chainType: "",
   status: "all",
-  vendorType: "all",
   showTotals: false,
   onlyWithEntries: false,
 };
@@ -53,7 +51,7 @@ function dateRange(f: Filters): { from?: string; to?: string } {
   return { from: iso(new Date(Date.UTC(y, m - 1 + offset, 1))), to: iso(new Date(Date.UTC(y, m + offset, 0))) };
 }
 
-type Row = { id: string; name: string; active?: boolean; type?: string };
+type Row = { id: string; name: string; active?: boolean };
 
 /** Search, filter and sort state for one Directory list. */
 export function useDirectoryFilter(kind: DirectoryKind) {
@@ -90,21 +88,25 @@ export function useDirectoryFilter(kind: DirectoryKind) {
       (r) =>
         (!q || r.name.toLowerCase().includes(q)) &&
         (filters.status === "all" || (r.active !== false) === (filters.status === "active")) &&
-        (filters.vendorType === "all" || r.type === filters.vendorType) &&
         (!filters.onlyWithEntries || score(r.id) > 0)
     );
     switch (filters.sort) {
       case "oldest":
-        return rows.reverse();
+        rows.reverse();
+        break;
       case "name":
-        return rows.sort((a, b) => a.name.localeCompare(b.name));
+        rows.sort((a, b) => a.name.localeCompare(b.name));
+        break;
       case "countHigh":
-        return rows.sort((a, b) => score(b.id) - score(a.id));
+        rows.sort((a, b) => score(b.id) - score(a.id));
+        break;
       case "countLow":
-        return rows.sort((a, b) => score(a.id) - score(b.id));
-      default:
-        return rows; // server order: newest first
+        rows.sort((a, b) => score(a.id) - score(b.id));
+        break;
+      // "newest" keeps the server order
     }
+    // Inactive entries always go to the bottom, whatever the sort.
+    return rows.sort((a, b) => Number(a.active === false) - Number(b.active === false));
   }
 
   const activeCount = [
@@ -112,7 +114,6 @@ export function useDirectoryFilter(kind: DirectoryKind) {
     filters.period !== "all",
     filters.chainType !== "",
     filters.status !== "all",
-    filters.vendorType !== "all",
     filters.showTotals,
     filters.onlyWithEntries,
   ].filter(Boolean).length;
@@ -265,18 +266,6 @@ export function FilterBar({ ctl, chainTypes }: { ctl: DirectoryFilterCtl; chainT
                   ...chainTypes.filter((c) => c.active).map((c) => ({ value: c.code, label: c.name })),
                 ]}
               />
-              {ctl.kind === "vendors" && (
-                <Chips<Filters["vendorType"]>
-                  title={t("vendorTypeLabel")}
-                  value={draft.vendorType}
-                  onChange={(vendorType) => set({ vendorType })}
-                  options={[
-                    { value: "all", label: t("allOpt") },
-                    { value: "FINISHING", label: t("tabFinishing") },
-                    { value: "SUPPLIER", label: t("vendorSupplier") },
-                  ]}
-                />
-              )}
               {ctl.kind === "shops" && (
                 <Chips<Filters["status"]>
                   title={t("statusLabel")}

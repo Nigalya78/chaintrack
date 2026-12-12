@@ -10,7 +10,6 @@ import type { ChainTypeItem, Labourer, Shop, Supplier, Vendor } from "../types";
 import {
   AppDialog,
   Badge,
-  ChipSelector,
   ConfirmDialog,
   EmptyState,
   ErrorBanner,
@@ -96,7 +95,7 @@ export function DirectoryScreen() {
   const [fName, setFName] = useState("");
   const [fPhone, setFPhone] = useState("");
   const [fArea, setFArea] = useState("");
-  const [fVendorType, setFVendorType] = useState<"SUPPLIER" | "FINISHING">("SUPPLIER");
+  const [fVendorType, setFVendorType] = useState<"SUPPLIER" | "FINISHING">("FINISHING");
   const [fRates, setFRates] = useState<Record<string, string>>({});
 
   const phoneRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -114,7 +113,8 @@ export function DirectoryScreen() {
       ]);
       setChainTypes(cts);
       setLabourers(l);
-      setVendors(v);
+      // Suppliers have their own tab, so this one lists finishing vendors only.
+      setVendors(v.filter((x) => x.type === "FINISHING"));
       setShops(sh);
       setSuppliers(su);
     } catch (err) {
@@ -130,7 +130,7 @@ export function DirectoryScreen() {
     setFName("");
     setFPhone("");
     setFArea("");
-    setFVendorType("SUPPLIER");
+    setFVendorType("FINISHING");
     setFRates({});
     setEditId(null);
   }
@@ -286,17 +286,6 @@ export function DirectoryScreen() {
 
     return (
       <>
-        {kind === "vendors" && !isEdit && (
-          <ChipSelector
-            label={t("vendorTypeLabel")}
-            options={[
-              { label: t("vendorSupplier"), value: "SUPPLIER" },
-              { label: t("vendorFinishing"), value: "FINISHING" },
-            ]}
-            value={fVendorType}
-            onChange={setFVendorType}
-          />
-        )}
         <InputField
           label={t("fullNameLabel")}
           required
@@ -427,7 +416,10 @@ export function DirectoryScreen() {
                   activeOpacity={0.7}
                   onPress={() => setPhoneFor((p) => (p === item.id ? null : item.id))}
                 >
-                  <Text style={styles.rowTitle}>{item.name}</Text>
+                  <View style={styles.rowTop}>
+                    <Text style={styles.rowTitle}>{item.name}</Text>
+                    {item.active === false ? <Badge label={t("inactive")} tone="muted" /> : null}
+                  </View>
                   <Text style={styles.rowSub}>{formatRatesSummary(chainTypes, item, t("noRatesSet"), false)}</Text>
                   {phoneFor === item.id ? <Text style={styles.rowPhone}>{item.phone || t("noPhone")}</Text> : null}
                   <PersonTotalsLines ctl={labTotals} id={item.id} chainTypes={chainTypes} />
@@ -455,7 +447,7 @@ export function DirectoryScreen() {
                 <View style={{ flex: 1 }}>
                   <View style={styles.rowTop}>
                     <Text style={styles.rowTitle}>{item.name}</Text>
-                    <Badge label={item.type === "FINISHING" ? t("tabFinishing") : t("vendorSupplier")} tone={item.type === "FINISHING" ? "violet" : "blue"} />
+                    {"active" in item && item.active === false ? <Badge label={t("inactive")} tone="muted" /> : null}
                   </View>
                   <Text style={styles.rowSub}>
                     {item.phone || t("noPhone")}
@@ -487,7 +479,7 @@ export function DirectoryScreen() {
                 <View style={{ flex: 1 }}>
                   <View style={styles.rowTop}>
                     <Text style={styles.rowTitle}>{item.name}</Text>
-                    <Badge label={item.active ? t("active") : t("inactive")} tone={item.active ? "emerald" : "muted"} />
+                    {item.active === false ? <Badge label={t("inactive")} tone="muted" /> : null}
                   </View>
                   <Text style={styles.rowSub}>
                     {item.phone || t("noPhone")}
