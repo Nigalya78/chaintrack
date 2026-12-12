@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from "react";
-import { Image, Keyboard, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Image, Keyboard, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import * as ImagePicker from "expo-image-picker";
 import { Ionicons } from "@expo/vector-icons";
@@ -160,6 +160,8 @@ export function ProfileScreen() {
 
   return (
     <ScreenContainer refreshing={refreshing} onRefresh={() => void load(true)}>
+      {/* Without this the fields look empty while the first request is still on its way. */}
+      {!profile && !error ? <ActivityIndicator color={COLORS.gold} style={{ marginVertical: 24 }} /> : null}
       <ErrorBanner message={error} />
 
       {/* Show setup pending box at the top ONLY when setup is pending */}
