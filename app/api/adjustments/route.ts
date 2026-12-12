@@ -4,6 +4,7 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getAuthUserId } from "@/lib/mobile-auth"
 import { ensureBusinessChainTypes } from "@/lib/chain-types"
+import { FINISH_LENGTHS, finishedInvType } from "@/lib/chain-lengths"
 
 export async function GET(request: Request) {
   try {
@@ -65,7 +66,7 @@ export async function POST(request: Request) {
     for (const ct of chainTypes) {
       validInventoryTypes.add(`KANNI_${ct.code}`)
       validInventoryTypes.add(`CHAIN_${ct.code}`)
-      validInventoryTypes.add(`FINISHED_CHAIN_${ct.code}`)
+      for (const len of FINISH_LENGTHS) validInventoryTypes.add(finishedInvType(ct.code, len))
     }
 
     const body = await request.json()

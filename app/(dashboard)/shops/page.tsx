@@ -12,15 +12,16 @@ import { NumericInput } from "@/components/ui/NumericInput"
 import { S } from "@/lib/form-styles"
 import { Pencil, Trash2, Plus, X } from "lucide-react"
 import { useWebLanguage } from "@/lib/i18n"
+import { lengthSlots } from "@/lib/chain-lengths"
 
 type ChainTypeItem = { id: string; code: string; name: string; chainsPerKg: number; active: boolean }
 type Shop = { id: string; name: string; phone: string|null; area: string|null; rateOt: number|null; rateMedium: number|null; rates?: Record<string, number>; active: boolean }
 
 function getRateStrings(cts: ChainTypeItem[], r?: Shop): Record<string, string> {
   const out: Record<string, string> = {}
-  for (const ct of cts) {
-    const val = r?.rates?.[ct.code] ?? (ct.code === "OT" ? r?.rateOt : ct.code === "MEDIUM" ? r?.rateMedium : undefined)
-    out[ct.code] = val != null ? String(val) : ""
+  for (const s of lengthSlots(cts)) {
+    const val = r?.rates?.[s.key] ?? (s.length !== 24 ? undefined : s.key === "OT" ? r?.rateOt : s.key === "MEDIUM" ? r?.rateMedium : undefined)
+    out[s.key] = val != null ? String(val) : ""
   }
   return out
 }
@@ -125,10 +126,10 @@ export default function ShopsPage() {
               <div className="space-y-1.5"><label className="block text-sm font-medium">{t("nameLabel")}<span className="text-destructive ml-0.5">*</span></label><Input required value={fd.name} onChange={e => setFd(p => ({ ...p, name: e.target.value }))} placeholder={t("nameLabel")} /></div>
               <div className="space-y-1.5"><label className="block text-sm font-medium">{t("phoneLabel")}</label><Input type="tel" value={fd.phone} onChange={e => setFd(p => ({ ...p, phone: e.target.value }))} placeholder={t("optional")} /></div>
               <div className="space-y-1.5"><label className="block text-sm font-medium">{t("areaLabel")}</label><Input value={fd.area} onChange={e => setFd(p => ({ ...p, area: e.target.value }))} placeholder={t("optional")} /></div>
-              {activeTypes.map(ct => (
-                <div key={ct.id} className="space-y-1.5">
-                  <label className="block text-sm font-medium">{ct.name} {t("rateSuffix")}</label>
-                  <NumericInput step="0.01" min={0} value={fd.rates[ct.code] ?? ""} onChange={v => setFd(p => ({ ...p, rates: { ...p.rates, [ct.code]: v } }))} placeholder={t("optional")} />
+              {lengthSlots(activeTypes).map(s => (
+                <div key={s.key} className="space-y-1.5">
+                  <label className="block text-sm font-medium">{s.label} {t("rateSuffix")}</label>
+                  <NumericInput step="0.01" min={0} value={fd.rates[s.key] ?? ""} onChange={v => setFd(p => ({ ...p, rates: { ...p.rates, [s.key]: v } }))} placeholder={t("optional")} />
                 </div>
               ))}
             </div>
@@ -141,10 +142,10 @@ export default function ShopsPage() {
         <DataTable
           columns={[t("nameLabel"), t("phoneLabel"), t("areaLabel"), t("rateSuffix"), t("statusLabel"), ""]}
           rows={rows.map(r => {
-            const rateSummary = chainTypes
-              .map(ct => {
-                const v = r.rates?.[ct.code] ?? (ct.code === "OT" ? r.rateOt : ct.code === "MEDIUM" ? r.rateMedium : undefined)
-                return v != null ? `${ct.name}: ₹${v}` : null
+            const rateSummary = lengthSlots(chainTypes)
+              .map(sl => {
+                const v = r.rates?.[sl.key] ?? (sl.length !== 24 ? undefined : sl.key === "OT" ? r.rateOt : sl.key === "MEDIUM" ? r.rateMedium : undefined)
+                return v != null ? `${sl.label}: ₹${v}` : null
               })
               .filter(Boolean)
               .join(" · ") || "-"
@@ -168,10 +169,10 @@ export default function ShopsPage() {
             <div className="space-y-1.5"><label className="block text-sm font-medium">{t("nameLabel")}<span className="text-destructive ml-0.5">*</span></label><Input required value={ef.name} onChange={e => setEf(p => ({ ...p, name: e.target.value }))} /></div>
             <div className="space-y-1.5"><label className="block text-sm font-medium">{t("phoneLabel")}</label><Input type="tel" value={ef.phone} onChange={e => setEf(p => ({ ...p, phone: e.target.value }))} /></div>
             <div className="space-y-1.5"><label className="block text-sm font-medium">{t("areaLabel")}</label><Input value={ef.area} onChange={e => setEf(p => ({ ...p, area: e.target.value }))} /></div>
-            {activeTypes.map(ct => (
-              <div key={ct.id} className="space-y-1.5">
-                <label className="block text-sm font-medium">{ct.name} {t("rateSuffix")}</label>
-                <NumericInput step="0.01" min={0} value={ef.rates[ct.code] ?? ""} onChange={v => setEf(p => ({ ...p, rates: { ...p.rates, [ct.code]: v } }))} />
+            {lengthSlots(activeTypes).map(s => (
+              <div key={s.key} className="space-y-1.5">
+                <label className="block text-sm font-medium">{s.label} {t("rateSuffix")}</label>
+                <NumericInput step="0.01" min={0} value={ef.rates[s.key] ?? ""} onChange={v => setEf(p => ({ ...p, rates: { ...p.rates, [s.key]: v } }))} />
               </div>
             ))}
           </div>

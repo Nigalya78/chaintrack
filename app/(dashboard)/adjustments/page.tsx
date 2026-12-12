@@ -11,6 +11,7 @@ import { NumericInput } from "@/components/ui/NumericInput"
 import { S } from "@/lib/form-styles"
 import { Plus, X, TrendingUp, TrendingDown, Edit2 } from "lucide-react"
 import { useWebLanguage } from "@/lib/i18n"
+import { FINISH_LENGTHS, finishedInvType, lengthLabel } from "@/lib/chain-lengths"
 
 type ChainTypeItem = { id: string; code: string; name: string; chainsPerKg: number; active: boolean }
 type Adjustment = { id: string; type: string; quantity: number | string; reason: string; adjustmentDate: string }
@@ -39,7 +40,7 @@ export default function AdjustmentsPage() {
   const options = chainTypes.flatMap(ct => [
     { value: `KANNI_${ct.code}`, label: `${t("kanniKg")} — ${ct.name}` },
     { value: `CHAIN_${ct.code}`, label: `${t("unfinishedChains")} — ${ct.name}` },
-    { value: `FINISHED_CHAIN_${ct.code}`, label: `${t("finishedChains")} — ${ct.name}` },
+    ...FINISH_LENGTHS.map(l => ({ value: finishedInvType(ct.code, l), label: `${t("finishedChains")} — ${ct.name} ${lengthLabel(l)}` })),
   ])
   const labelMap = new Map(options.map(o => [o.value, o.label]))
   const isKanni = f.inventoryType.startsWith("KANNI_")

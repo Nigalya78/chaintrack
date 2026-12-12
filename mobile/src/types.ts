@@ -151,6 +151,7 @@ export type FinishingTransaction = {
   chainType: ChainType;
   chainsGiven: number;
   finishedChainsReceived: number;
+  finishedLength?: number;
   ratePerPiece: string | number | null;
   transactionDate: string;
   notes: string | null;
@@ -162,6 +163,7 @@ export type Sale = {
   shopName: string;
   chainType: ChainType;
   chainCount: number;
+  length?: number;
   pricePerChain: string | number;
   totalAmount: string | number;
   saleDate: string;

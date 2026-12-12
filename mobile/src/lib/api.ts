@@ -198,6 +198,7 @@ export const mobileApi = {
     chainType: string;
     chainsGiven: number;
     finishedChainsReceived: number;
+    finishedLength?: number;
     ratePerPiece?: number | null;
     transactionDate: string;
     notes?: string | null;
@@ -208,6 +209,7 @@ export const mobileApi = {
     shopId: string;
     chainType: string;
     chainCount: number;
+    length?: number;
     pricePerChain: number;
     saleDate: string;
   }) => request("/api/sales", { method: "POST", body: JSON.stringify(body) }),

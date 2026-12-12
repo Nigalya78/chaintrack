@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/Button"
 import { PageHeader } from "@/components/ui/PageHeader"
 import { Package, Layers, Sparkles } from "lucide-react"
 import { useWebLanguage } from "@/lib/i18n"
+import { kanniToChains } from "@/lib/utils"
+import { BASE_LENGTH, FINISH_LENGTHS, finishedInvType, lengthLabel } from "@/lib/chain-lengths"
 
 type ChainTypeItem = { id: string; code: string; name: string; chainsPerKg: number; active: boolean }
 type InventoryItem = { type: string; quantity: number | string; unit: string }
@@ -53,8 +55,9 @@ export default function InventoryPage() {
         {chainTypes.map(ct => {
           const kanniQty = invMap.get(`KANNI_${ct.code}`) ?? 0
           const chainQty = invMap.get(`CHAIN_${ct.code}`) ?? 0
-          const finQty = invMap.get(`FINISHED_CHAIN_${ct.code}`) ?? 0
-          const approxChains = Math.floor(kanniQty * ct.chainsPerKg)
+          const finQty = invMap.get(finishedInvType(ct.code, BASE_LENGTH)) ?? 0
+          const otherLengths = FINISH_LENGTHS.filter(l => l !== BASE_LENGTH).map(l => ({ l, q: invMap.get(finishedInvType(ct.code, l)) ?? 0 }))
+          const kanniSplit = kanniToChains(kanniQty, ct.chainsPerKg)
 
           return (
             <div key={ct.id} className="space-y-2">
@@ -85,11 +88,11 @@ export default function InventoryPage() {
                     <div className="p-1.5 sm:p-2 rounded-lg bg-amber-50 text-amber-600"><Layers className="h-4 w-4" /></div>
                   </div>
                   <p className="text-lg sm:text-2xl font-bold text-foreground leading-none">
-                    {kanniQty.toFixed(3)}
-                    <span className="text-xs font-normal text-[hsl(var(--foreground-muted))] ml-1">{t("kg")}</span>
+                    {kanniSplit.chains.toLocaleString()}
+                    <span className="text-xs font-normal text-[hsl(var(--foreground-muted))] ml-1">{t("chains")}</span>
                   </p>
                   <p className="text-[9px] sm:text-xs text-[hsl(var(--foreground-muted))] mt-1">
-                    ≈ {approxChains.toLocaleString()} {t("chains")}
+                    {kanniSplit.grams > 0 ? `+ ${kanniSplit.grams} g extra · ` : ""}{kanniQty.toFixed(3)} {t("kg")}
                   </p>
                 </div>
 
@@ -123,8 +126,14 @@ export default function InventoryPage() {
                   </div>
                   <p className="text-lg sm:text-2xl font-bold text-foreground leading-none">
                     {finQty.toLocaleString()}
-                    <span className="text-xs font-normal text-[hsl(var(--foreground-muted))] ml-1">{t("pcs")}</span>
+                    <span className="text-xs font-normal text-[hsl(var(--foreground-muted))] ml-1">{t("pcs")} · {lengthLabel(BASE_LENGTH)}</span>
                   </p>
+                  {otherLengths.map(o => (
+                    <p key={o.l} className="text-sm sm:text-base font-bold text-foreground leading-none mt-2">
+                      {o.q.toLocaleString()}
+                      <span className="text-xs font-normal text-[hsl(var(--foreground-muted))] ml-1">{t("pcs")} · {lengthLabel(o.l)}</span>
+                    </p>
+                  ))}
                 </div>
               </div>
             </div>

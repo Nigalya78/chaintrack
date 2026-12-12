@@ -4,6 +4,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import { useLanguage } from "../context/LanguageContext";
 import { mobileApi } from "../lib/api";
 import { COLORS, todayISO } from "../theme";
+import { BASE_LENGTH, FINISH_LENGTHS, finishedInvType, lengthLabel } from "../lib/lengths";
 import type { Adjustment, ChainTypeItem, InventoryItem, TypeBalance } from "../types";
 import {
   AppDialog,
@@ -219,14 +220,16 @@ export function StockScreen() {
   const adjustmentOptions = chainTypes.flatMap((ct) => [
     { label: `${t("bucketKanni")} — ${ct.name} (${t("kg")})`, value: `KANNI_${ct.code}` },
     { label: `${t("unfinishedLabel")} — ${ct.name}`, value: `CHAIN_${ct.code}` },
-    { label: `${t("finishedShort")} — ${ct.name}`, value: `FINISHED_CHAIN_${ct.code}` },
+    ...FINISH_LENGTHS.map((l) => ({ label: `${t("finishedShort")} — ${ct.name} ${lengthLabel(l)}`, value: finishedInvType(ct.code, l) })),
   ]);
 
   function getInvLabel(invType: string): string {
     for (const ct of chainTypes) {
       if (invType === `KANNI_${ct.code}`) return `${t("bucketKanni")} — ${ct.name}`;
       if (invType === `CHAIN_${ct.code}`) return `${t("unfinishedLabel")} — ${ct.name}`;
-      if (invType === `FINISHED_CHAIN_${ct.code}`) return `${t("finishedShort")} — ${ct.name}`;
+      for (const l of FINISH_LENGTHS) {
+        if (invType === finishedInvType(ct.code, l)) return `${t("finishedShort")} — ${ct.name} ${lengthLabel(l)}`;
+      }
     }
     return invType.replace(/_/g, " ");
   }
@@ -261,8 +264,15 @@ export function StockScreen() {
           {chainTypes.map((ct) => {
             const kanniQty = invMap.get(`KANNI_${ct.code}`) ?? 0;
             const chainQty = invMap.get(`CHAIN_${ct.code}`) ?? 0;
-            const finQty = invMap.get(`FINISHED_CHAIN_${ct.code}`) ?? 0;
-            const approxChains = Math.floor(kanniQty * ct.chainsPerKg);
+            const finQty = invMap.get(finishedInvType(ct.code, BASE_LENGTH)) ?? 0;
+            const finOther = FINISH_LENGTHS.filter((l) => l !== BASE_LENGTH)
+              .map((l) => ({ l, q: invMap.get(finishedInvType(ct.code, l)) ?? 0 }))
+              .filter((o) => o.q !== 0);
+            const kanniTotalGrams = Math.round(Math.abs(kanniQty) * 1000);
+            const kanniGramsPerChain = 1000 / ct.chainsPerKg;
+            const kanniChainsWhole = Math.floor(kanniTotalGrams / kanniGramsPerChain + 1e-9);
+            const kanniExtraGrams = Math.max(0, Math.round(kanniTotalGrams - kanniChainsWhole * kanniGramsPerChain));
+            const kanniChains = (kanniQty < 0 ? -1 : 1) * kanniChainsWhole;
             return (
               <SectionCard
                 key={ct.id}
@@ -272,8 +282,8 @@ export function StockScreen() {
                 <View style={styles.threeCol}>
                   <View style={styles.bucketTile}>
                     <Text style={styles.bucketSub} numberOfLines={1}>{t("bucketKanni")}</Text>
-                    <Text style={styles.bucketVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{kanniQty.toFixed(3)}</Text>
-                    <Text style={styles.bucketUnit} numberOfLines={1}>{t("kg")} (≈ {approxChains})</Text>
+                    <Text style={styles.bucketVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{kanniChains.toLocaleString("en-IN")}</Text>
+                    <Text style={styles.bucketUnit} numberOfLines={1}>{t("chains")}{kanniExtraGrams > 0 ? ` + ${kanniExtraGrams} g` : ""} · {kanniQty.toFixed(3)} {t("kg")}</Text>
                   </View>
                   <View style={styles.bucketTile}>
                     <Text style={styles.bucketSub} numberOfLines={1}>{t("bucketUnfinished")}</Text>
@@ -283,7 +293,10 @@ export function StockScreen() {
                   <View style={[styles.bucketTile, { backgroundColor: COLORS.emeraldSoft, borderColor: "#A7F3D0" }]}>
                     <Text style={[styles.bucketSub, { color: COLORS.emerald }]} numberOfLines={1}>{t("bucketFinished")}</Text>
                     <Text style={[styles.bucketVal, { color: COLORS.emerald }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{finQty.toLocaleString("en-IN")}</Text>
-                    <Text style={styles.bucketUnit} numberOfLines={1}>{t("pcs")}</Text>
+                    <Text style={styles.bucketUnit} numberOfLines={1}>
+                      {t("pcs")} · {lengthLabel(BASE_LENGTH)}
+                      {finOther.map((o) => ` | ${o.q.toLocaleString("en-IN")} · ${lengthLabel(o.l)}`).join("")}
+                    </Text>
                   </View>
                 </View>
               </SectionCard>

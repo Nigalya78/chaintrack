@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic"
 
 import { NextResponse } from "next/server"
+import { BASE_LENGTH, FINISH_LENGTHS, finishedInvType, lengthLabel, rateKey } from "@/lib/chain-lengths"
 import { prisma } from "@/lib/prisma"
 import { getAuthUserId } from "@/lib/mobile-auth"
 import { ensureBusinessChainTypes } from "@/lib/chain-types"
@@ -66,12 +67,17 @@ export async function GET(request: Request) {
 
     const finishedStockByType = chainTypes
       .filter((ct) => ct.active)
-      .map((ct) => ({
-        code: ct.code,
-        name: ct.name,
-        chainsPerKg: ct.chainsPerKg,
-        quantity: invMap.get(`FINISHED_CHAIN_${ct.code}`) ?? 0,
-      }))
+      .flatMap((ct) =>
+        FINISH_LENGTHS.map((len) => ({
+          code: rateKey(ct.code, len),
+          name: len === BASE_LENGTH ? ct.name : `${ct.name} ${lengthLabel(len)}`,
+          chainsPerKg: ct.chainsPerKg,
+          quantity: invMap.get(finishedInvType(ct.code, len)) ?? 0,
+          length: len,
+        }))
+      )
+      // Only show non-base lengths once they hold (or have held) stock
+      .filter((item) => item.length === BASE_LENGTH || item.quantity !== 0)
 
     const stockOT = invMap.get("FINISHED_CHAIN_OT") ?? 0
     const stockMedium = invMap.get("FINISHED_CHAIN_MEDIUM") ?? 0

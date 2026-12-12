@@ -189,6 +189,7 @@ export const WEB_TRANSLATIONS = {
     selectVendor: "Select vendor",
     finishedReceivedLabel: "Finished Received",
     ratePerChainLabel: "Rate / Chain (₹)",
+    finishedLengthLabel: "Length of received / sold chains",
 
     salesTitle: "Sales",
     salesSub: "Track finished chain sales to shops",
@@ -387,6 +388,7 @@ export const WEB_TRANSLATIONS = {
     selectVendor: "வியாபாரியை தேர்வு செய்க",
     finishedReceivedLabel: "பினிஷ் ஆகி வந்தது",
     ratePerChainLabel: "செயின் ஒன்றுக்கு கூலி (₹)",
+    finishedLengthLabel: "பெறும் / விற்கும் செயின் நீளம்",
 
     salesTitle: "விற்பனை",
     salesSub: "கடைகளுக்கு விற்ற தயார் செயின் கணக்கு",

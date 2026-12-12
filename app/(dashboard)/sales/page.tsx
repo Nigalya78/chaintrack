@@ -10,10 +10,11 @@ import { NumericInput } from "@/components/ui/NumericInput"
 import { S } from "@/lib/form-styles"
 import { Plus, X } from "lucide-react"
 import { useWebLanguage } from "@/lib/i18n"
+import { FINISH_LENGTHS, lengthLabel, rateKey } from "@/lib/chain-lengths"
 
 type ChainTypeItem = { id: string; code: string; name: string; chainsPerKg: number; active: boolean }
 type Shop = { id: string; name: string; rateOt: number | string | null; rateMedium: number | string | null; rates?: Record<string, number> }
-type Sale = { id: string; shopName: string; chainType: string; chainCount: number; pricePerChain: number | string; totalAmount: number | string; saleDate: string }
+type Sale = { id: string; shopName: string; chainType: string; chainCount: number; length?: number; pricePerChain: number | string; totalAmount: number | string; saleDate: string }
 
 function getRate(s: Shop | undefined, code: string): number | null {
   if (!s) return null
@@ -33,7 +34,7 @@ export default function SalesPage() {
   const [showForm, setShowForm] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState("")
-  const [f, setF] = useState({ shopId: "", chainType: "OT", chainCount: "", pricePerChain: "", saleDate: new Date().toISOString().slice(0, 10) })
+  const [f, setF] = useState({ shopId: "", chainType: "OT", length: 24, chainCount: "", pricePerChain: "", saleDate: new Date().toISOString().slice(0, 10) })
 
   const activeTypes = chainTypes.filter(c => c.active)
   const typeNameMap = new Map(chainTypes.map(c => [c.code, c.name]))
@@ -54,10 +55,10 @@ export default function SalesPage() {
     setLoading(false)
   }
 
-  function handleShopOrTypeChange(shopId: string, chainType: string) {
+  function handleShopOrTypeChange(shopId: string, chainType: string, length: number = f.length) {
     const s = shops.find(item => item.id === shopId)
-    const rate = getRate(s, chainType)
-    setF(p => ({ ...p, shopId, chainType, pricePerChain: rate != null ? String(rate) : p.pricePerChain }))
+    const rate = getRate(s, rateKey(chainType, length))
+    setF(p => ({ ...p, shopId, chainType, length, pricePerChain: rate != null ? String(rate) : p.pricePerChain }))
   }
 
   async function submit(e: React.FormEvent) {
@@ -71,6 +72,7 @@ export default function SalesPage() {
         body: JSON.stringify({
           shopId: f.shopId,
           chainType: f.chainType,
+          length: f.length,
           chainCount: parseInt(f.chainCount),
           pricePerChain: parseFloat(f.pricePerChain),
           saleDate: f.saleDate,
@@ -81,7 +83,7 @@ export default function SalesPage() {
         setError(d?.error || "Failed to save sale")
       } else {
         setShowForm(false)
-        setF(prev => ({ shopId: "", chainType: prev.chainType, chainCount: "", pricePerChain: "", saleDate: new Date().toISOString().slice(0, 10) }))
+        setF(prev => ({ shopId: "", chainType: prev.chainType, length: prev.length, chainCount: "", pricePerChain: "", saleDate: new Date().toISOString().slice(0, 10) }))
         await load()
       }
     } catch {
@@ -119,6 +121,12 @@ export default function SalesPage() {
                 </select>
               </div>
               <div className="space-y-1.5">
+                <label className="block text-sm font-medium">{t("finishedLengthLabel")}</label>
+                <select value={f.length} onChange={e => handleShopOrTypeChange(f.shopId, f.chainType, parseInt(e.target.value))} className={S.select}>
+                  {FINISH_LENGTHS.map(l => <option key={l} value={l}>{lengthLabel(l)}</option>)}
+                </select>
+              </div>
+              <div className="space-y-1.5">
                 <label className="block text-sm font-medium">{t("chainsSoldLabel")}<span className="text-destructive ml-0.5">*</span></label>
                 <NumericInput allowDecimal={false} required min={1} value={f.chainCount} onChange={v => setF(p => ({ ...p, chainCount: v }))} />
               </div>
@@ -139,8 +147,8 @@ export default function SalesPage() {
 
       <Card title={t("historyTitle")} subtitle={`${sales.length} ${t("recordsSuffix")}`}>
         <DataTable
-          columns={[t("colDate"), t("shopLabel"), t("colType"), t("chains"), t("ratePerChainLabel"), t("totalLabel")]}
-          rows={sales.map(s => [s.saleDate, s.shopName, typeNameMap.get(s.chainType) || s.chainType, s.chainCount, s.pricePerChain != null ? `₹${Number(s.pricePerChain).toFixed(2)}` : "-", s.totalAmount != null ? `₹${Number(s.totalAmount).toLocaleString()}` : "-"])}
+          columns={[t("colDate"), t("shopLabel"), t("colType"), t("finishedLengthLabel"), t("chains"), t("ratePerChainLabel"), t("totalLabel")]}
+          rows={sales.map(s => [s.saleDate, s.shopName, typeNameMap.get(s.chainType) || s.chainType, lengthLabel(s.length ?? 24), s.chainCount, s.pricePerChain != null ? `₹${Number(s.pricePerChain).toFixed(2)}` : "-", s.totalAmount != null ? `₹${Number(s.totalAmount).toLocaleString()}` : "-"])}
         />
       </Card>
     </div>

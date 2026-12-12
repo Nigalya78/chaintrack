@@ -1,3 +1,4 @@
+import { lengthSlots } from "../lib/lengths";
 import React, { useCallback, useRef, useState } from "react";
 import { Keyboard, StyleSheet, Text, TextInput, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
@@ -28,11 +29,11 @@ function buildRatesStrings(
   entity?: { rates?: Record<string, number>; rateOt?: string | number | null; rateMedium?: string | number | null }
 ): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const ct of chainTypes) {
+  for (const sl of lengthSlots(chainTypes)) {
     const val =
-      entity?.rates?.[ct.code] ??
-      (ct.code === "OT" ? entity?.rateOt : ct.code === "MEDIUM" ? entity?.rateMedium : undefined);
-    out[ct.code] = val != null ? String(val) : "";
+      entity?.rates?.[sl.key] ??
+      (sl.length !== 24 ? undefined : sl.key === "OT" ? entity?.rateOt : sl.key === "MEDIUM" ? entity?.rateMedium : undefined);
+    out[sl.key] = val != null ? String(val) : "";
   }
   return out;
 }
@@ -42,12 +43,12 @@ function formatRatesSummary(
   entity: { rates?: Record<string, number>; rateOt?: string | number | null; rateMedium?: string | number | null },
   emptyText: string
 ): string {
-  const parts = chainTypes
-    .map((ct) => {
+  const parts = lengthSlots(chainTypes)
+    .map((sl) => {
       const val =
-        entity.rates?.[ct.code] ??
-        (ct.code === "OT" ? entity.rateOt : ct.code === "MEDIUM" ? entity.rateMedium : undefined);
-      return val != null ? `${ct.name} ₹${val}` : null;
+        entity.rates?.[sl.key] ??
+        (sl.length !== 24 ? undefined : sl.key === "OT" ? entity.rateOt : sl.key === "MEDIUM" ? entity.rateMedium : undefined);
+      return val != null ? `${sl.label} ₹${val}` : null;
     })
     .filter(Boolean);
   return parts.length > 0 ? parts.join(" · ") : emptyText;
@@ -315,12 +316,12 @@ export function DirectoryScreen() {
           />
         )}
         {showRates &&
-          activeTypes.map((ct) => (
+          lengthSlots(activeTypes).map((sl) => (
             <InputField
-              key={ct.id}
-              label={`${ct.name} ${t("rateSuffix")}`}
-              value={fRates[ct.code] ?? ""}
-              onChangeText={(v) => setFRates((p) => ({ ...p, [ct.code]: v }))}
+              key={sl.key}
+              label={`${sl.label} ${t("rateSuffix")}`}
+              value={fRates[sl.key] ?? ""}
+              onChangeText={(v) => setFRates((p) => ({ ...p, [sl.key]: v }))}
               keyboardType="decimal-pad"
               placeholder="0.00"
             />

@@ -11,10 +11,11 @@ import { NumericInput } from "@/components/ui/NumericInput"
 import { S } from "@/lib/form-styles"
 import { Plus, X } from "lucide-react"
 import { useWebLanguage } from "@/lib/i18n"
+import { FINISH_LENGTHS, lengthLabel, rateKey } from "@/lib/chain-lengths"
 
 type ChainTypeItem = { id: string; code: string; name: string; chainsPerKg: number; active: boolean }
 type Vendor = { id: string; name: string; rateOt: number | string | null; rateMedium: number | string | null; rates?: Record<string, number> }
-type FinishingTx = { id: string; vendorName: string; chainType: string; chainsGiven: number; finishedChainsReceived: number; ratePerPiece: number | string | null; transactionDate: string }
+type FinishingTx = { id: string; vendorName: string; chainType: string; chainsGiven: number; finishedChainsReceived: number; finishedLength?: number; ratePerPiece: number | string | null; transactionDate: string }
 
 function getRate(v: Vendor | undefined, code: string): number | null {
   if (!v) return null
@@ -34,12 +35,12 @@ export default function FinishingTransactionsPage() {
   const [showForm, setShowForm] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState("")
-  const [f, setF] = useState({ vendorId: "", chainType: "OT", chainsGiven: "0", finishedChainsReceived: "0", ratePerPiece: "", transactionDate: new Date().toISOString().slice(0, 10), notes: "" })
+  const [f, setF] = useState({ vendorId: "", chainType: "OT", finishedLength: 24, chainsGiven: "0", finishedChainsReceived: "0", ratePerPiece: "", transactionDate: new Date().toISOString().slice(0, 10), notes: "" })
 
   const activeTypes = chainTypes.filter(c => c.active)
   const typeNameMap = new Map(chainTypes.map(c => [c.code, c.name]))
   const sel = vendors.find(v => v.id === f.vendorId)
-  const defaultRate = getRate(sel, f.chainType)
+  const defaultRate = getRate(sel, rateKey(f.chainType, f.finishedLength))
 
   useEffect(() => { if (session?.user) load() }, [session])
 
@@ -56,10 +57,10 @@ export default function FinishingTransactionsPage() {
     setLoading(false)
   }
 
-  function handleVendorOrTypeChange(vendorId: string, chainType: string) {
+  function handleVendorOrTypeChange(vendorId: string, chainType: string, finishedLength: number = f.finishedLength) {
     const v = vendors.find(item => item.id === vendorId)
-    const rate = getRate(v, chainType)
-    setF(p => ({ ...p, vendorId, chainType, ratePerPiece: rate != null ? String(rate) : "" }))
+    const rate = getRate(v, rateKey(chainType, finishedLength))
+    setF(p => ({ ...p, vendorId, chainType, finishedLength, ratePerPiece: rate != null ? String(rate) : "" }))
   }
 
   async function submit(e: React.FormEvent) {
@@ -75,6 +76,7 @@ export default function FinishingTransactionsPage() {
           chainType: f.chainType,
           chainsGiven: parseInt(f.chainsGiven) || 0,
           finishedChainsReceived: parseInt(f.finishedChainsReceived) || 0,
+          finishedLength: f.finishedLength,
           ratePerPiece: f.ratePerPiece !== "" ? parseFloat(f.ratePerPiece) : null,
           transactionDate: f.transactionDate,
           notes: f.notes || null,
@@ -85,7 +87,7 @@ export default function FinishingTransactionsPage() {
         setError(d?.error || "Failed to save finishing transaction")
       } else {
         setShowForm(false)
-        setF(prev => ({ vendorId: "", chainType: prev.chainType, chainsGiven: "0", finishedChainsReceived: "0", ratePerPiece: "", transactionDate: new Date().toISOString().slice(0, 10), notes: "" }))
+        setF(prev => ({ vendorId: "", chainType: prev.chainType, finishedLength: prev.finishedLength, chainsGiven: "0", finishedChainsReceived: "0", ratePerPiece: "", transactionDate: new Date().toISOString().slice(0, 10), notes: "" }))
         await load()
       }
     } catch {
@@ -131,6 +133,12 @@ export default function FinishingTransactionsPage() {
                 <NumericInput allowDecimal={false} required min={0} value={f.finishedChainsReceived} onChange={v => setF(p => ({ ...p, finishedChainsReceived: v }))} />
               </div>
               <div className="space-y-1.5">
+                <label className="block text-sm font-medium">{t("finishedLengthLabel")}</label>
+                <select value={f.finishedLength} onChange={e => handleVendorOrTypeChange(f.vendorId, f.chainType, parseInt(e.target.value))} className={S.select}>
+                  {FINISH_LENGTHS.map(l => <option key={l} value={l}>{lengthLabel(l)}</option>)}
+                </select>
+              </div>
+              <div className="space-y-1.5">
                 <label className="block text-sm font-medium">{t("ratePerChainLabel")}</label>
                 <NumericInput step="0.01" min={0} value={f.ratePerPiece} onChange={v => setF(p => ({ ...p, ratePerPiece: v }))} placeholder={defaultRate != null ? String(defaultRate) : t("optional")} />
               </div>
@@ -150,8 +158,8 @@ export default function FinishingTransactionsPage() {
 
       <Card title={t("historyTitle")} subtitle={`${txs.length} ${t("recordsSuffix")}`}>
         <DataTable
-          columns={[t("colDate"), t("finishingVendorLabel"), t("colType"), t("chainsGivenLabel"), t("finishedReceivedLabel"), t("ratePerChainLabel")]}
-          rows={txs.map(tx => [tx.transactionDate, tx.vendorName, typeNameMap.get(tx.chainType) || tx.chainType, tx.chainsGiven, tx.finishedChainsReceived, tx.ratePerPiece != null ? `₹${Number(tx.ratePerPiece).toFixed(2)}` : "-"])}
+          columns={[t("colDate"), t("finishingVendorLabel"), t("colType"), t("chainsGivenLabel"), t("finishedReceivedLabel"), t("finishedLengthLabel"), t("ratePerChainLabel")]}
+          rows={txs.map(tx => [tx.transactionDate, tx.vendorName, typeNameMap.get(tx.chainType) || tx.chainType, tx.chainsGiven, tx.finishedChainsReceived, lengthLabel(tx.finishedLength ?? 24), tx.ratePerPiece != null ? `₹${Number(tx.ratePerPiece).toFixed(2)}` : "-"])}
         />
       </Card>
     </div>

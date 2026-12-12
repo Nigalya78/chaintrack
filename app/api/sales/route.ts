@@ -4,6 +4,7 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getAuthUserId } from "@/lib/mobile-auth"
 import { ensureBusinessChainTypes, extractRates, normalizeChainCode } from "@/lib/chain-types"
+import { finishedInvType, parseLength, rateKey } from "@/lib/chain-lengths"
 
 export async function GET(request: Request) {
   try {
@@ -37,6 +38,7 @@ export async function GET(request: Request) {
       shopName: s.shop.name,
       chainType: s.chainType,
       chainCount: s.chainCount,
+      length: s.length,
       pricePerChain: s.pricePerChain,
       totalAmount: s.totalAmount,
       saleDate: s.saleDate.toISOString().slice(0, 10),
@@ -73,7 +75,11 @@ export async function POST(request: Request) {
     const rawCode = typeof body?.chainType === "string" ? normalizeChainCode(body.chainType) : ""
     const chainCount = Math.trunc(Number(body?.chainCount))
     const saleDate = body?.saleDate ? new Date(body.saleDate) : null
+    const length = parseLength(body?.length)
 
+    if (length === null) {
+      return NextResponse.json({ error: "Invalid chain length" }, { status: 400 })
+    }
     if (!shopId || !rawCode) {
       return NextResponse.json({ error: "Shop and chain type are required" }, { status: 400 })
     }
@@ -99,7 +105,7 @@ export async function POST(request: Request) {
     }
 
     const shopRates = extractRates(shop)
-    const fallbackRate = shopRates[chainTypeRow.code]
+    const fallbackRate = shopRates[rateKey(chainTypeRow.code, length)]
     const rawPrice =
       body.pricePerChain !== undefined && body.pricePerChain !== null && body.pricePerChain !== ""
         ? Number(body.pricePerChain)
@@ -113,7 +119,7 @@ export async function POST(request: Request) {
 
     const pricePerChain = Number(rawPrice.toFixed(2))
     const totalAmount = Number((chainCount * pricePerChain).toFixed(2))
-    const finishedChainType = `FINISHED_CHAIN_${chainTypeRow.code}`
+    const finishedChainType = finishedInvType(chainTypeRow.code, length)
 
     const sale = await prisma.$transaction(async (tx) => {
       const created = await tx.sale.create({
@@ -122,6 +128,7 @@ export async function POST(request: Request) {
           shopId: shop.id,
           chainType: chainTypeRow.code,
           chainCount,
+          length,
           pricePerChain,
           totalAmount,
           saleDate,

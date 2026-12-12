@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic"
 
 import { NextResponse } from "next/server"
+import { BASE_LENGTH, FINISH_LENGTHS, finishedInvType } from "@/lib/chain-lengths"
 import { prisma } from "@/lib/prisma"
 import { getAuthUserId } from "@/lib/mobile-auth"
 
@@ -99,6 +100,7 @@ export async function DELETE(
               `KANNI_${existing.code}`,
               `CHAIN_${existing.code}`,
               `FINISHED_CHAIN_${existing.code}`,
+              ...FINISH_LENGTHS.filter((l) => l !== BASE_LENGTH).map((l) => finishedInvType(existing.code, l)),
             ],
           },
           quantity: 0,

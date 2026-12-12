@@ -4,6 +4,7 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getAuthUserId } from "@/lib/mobile-auth"
 import { ensureBusinessChainTypes, extractRates, normalizeChainCode } from "@/lib/chain-types"
+import { finishedInvType, parseLength, rateKey } from "@/lib/chain-lengths"
 
 export async function GET(request: Request) {
   try {
@@ -38,6 +39,7 @@ export async function GET(request: Request) {
       chainType: t.chainType,
       chainsGiven: t.chainsGiven,
       finishedChainsReceived: t.finishedChainsReceived,
+      finishedLength: t.finishedLength,
       ratePerPiece: t.ratePerPiece,
       transactionDate: t.transactionDate.toISOString().slice(0, 10),
       notes: t.notes,
@@ -75,7 +77,11 @@ export async function POST(request: Request) {
     const chainsGiven = Math.trunc(Number(body?.chainsGiven ?? 0))
     const finishedChainsReceived = Math.trunc(Number(body?.finishedChainsReceived ?? 0))
     const transactionDate = body?.transactionDate ? new Date(body.transactionDate) : null
+    const finishedLength = parseLength(body?.finishedLength)
 
+    if (finishedLength === null) {
+      return NextResponse.json({ error: "Invalid finished chain length" }, { status: 400 })
+    }
     if (!vendorId || !rawCode) {
       return NextResponse.json({ error: "Vendor and chain type are required" }, { status: 400 })
     }
@@ -104,7 +110,7 @@ export async function POST(request: Request) {
     }
 
     const vendorRates = extractRates(vendor)
-    const defaultRate = vendorRates[chainTypeRow.code]
+    const defaultRate = vendorRates[rateKey(chainTypeRow.code, finishedLength)]
     const ratePerPiece =
       body.ratePerPiece !== undefined && body.ratePerPiece !== null && body.ratePerPiece !== ""
         ? Number(body.ratePerPiece)
@@ -117,7 +123,7 @@ export async function POST(request: Request) {
     }
 
     const chainInventoryType = `CHAIN_${chainTypeRow.code}`
-    const finishedChainType = `FINISHED_CHAIN_${chainTypeRow.code}`
+    const finishedChainType = finishedInvType(chainTypeRow.code, finishedLength)
 
     const transaction = await prisma.$transaction(async (tx) => {
       const created = await tx.finishingTransaction.create({
@@ -127,6 +133,7 @@ export async function POST(request: Request) {
           chainType: chainTypeRow.code,
           chainsGiven,
           finishedChainsReceived,
+          finishedLength,
           ratePerPiece,
           transactionDate,
           notes: typeof body.notes === "string" && body.notes.trim() ? body.notes.trim() : null,
