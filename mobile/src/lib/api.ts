@@ -114,10 +114,15 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const attempts = isRead ? 3 : 1;
   let res: Response | null = null;
   for (let attempt = 1; attempt <= attempts; attempt++) {
+    // Reads give up after 15s and try again. Writes have no timeout, so a slow save isn't reported as failed.
+    const abort = isRead ? new AbortController() : null;
+    const timer = abort ? setTimeout(() => abort.abort(), 15000) : null;
     try {
-      res = await fetch(`${baseUrl}${path}`, { ...options, headers });
+      res = await fetch(`${baseUrl}${path}`, { ...options, headers, signal: abort?.signal });
     } catch {
       res = null;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
     if ((res && res.status < 500) || attempt === attempts) break;
     await new Promise((resolve) => setTimeout(resolve, attempt * 1500));

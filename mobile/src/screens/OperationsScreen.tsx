@@ -54,6 +54,7 @@ export function OperationsScreen() {
   const { t } = useLanguage();
   const [section, setSection] = useState<Section>("purchases");
   const [showForm, setShowForm] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -170,6 +171,7 @@ export function OperationsScreen() {
       setError(err instanceof Error ? err.message : "Failed to load transactions");
     } finally {
       setRefreshing(false);
+      setLoading(false);
     }
   }, [pChainType, lType, fType, sType]);
 
@@ -188,6 +190,7 @@ export function OperationsScreen() {
   }
 
   function switchSection(next: Section) {
+    void loadAll(false);
     setSection(next);
     setShowForm(false);
     resetForms();
@@ -383,7 +386,7 @@ export function OperationsScreen() {
   const saleTotalPreview = sCount && sPrice ? (parseInt(sCount) || 0) * (parseFloat(sPrice) || 0) : 0;
 
   return (
-    <ScreenContainer refreshing={refreshing} onRefresh={() => void loadAll(true)}>
+    <ScreenContainer loading={loading} refreshing={refreshing} onRefresh={() => void loadAll(true)}>
       <SegmentedTabs
         tabs={[
           { key: "purchases", label: t("tabPurchases") },

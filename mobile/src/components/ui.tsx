@@ -245,7 +245,9 @@ export function ScreenContainer({
   onRefresh,
   scrollable = true,
   contentStyle,
+  loading = false,
 }: {
+  loading?: boolean;
   children: React.ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
@@ -267,7 +269,7 @@ export function ScreenContainer({
         onRefresh={onRefresh}
         contentContainerStyle={[styles.scrollContent, contentStyle]}
       >
-        {children}
+        <LoadingContext.Provider value={loading}>{children}</LoadingContext.Provider>
       </KeyboardScrollView>
     </SafeAreaView>
   );
@@ -1161,7 +1163,18 @@ export function Badge({
   );
 }
 
+/** True while the screen's first load is running, so lists don't claim to be empty. */
+const LoadingContext = createContext(false);
+
 export function EmptyState({ text }: { text: string }) {
+  const loading = useContext(LoadingContext);
+  if (loading) {
+    return (
+      <View style={styles.emptyWrap}>
+        <ActivityIndicator color={COLORS.gold} />
+      </View>
+    );
+  }
   return (
     <View style={styles.emptyWrap}>
       <Text style={styles.emptyText}>{text}</Text>

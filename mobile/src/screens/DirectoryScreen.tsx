@@ -69,6 +69,7 @@ export function DirectoryScreen() {
   const venTotals = useDirectoryFilter("vendors");
   const shopTotals = useDirectoryFilter("shops");
   const supTotals = useDirectoryFilter("suppliers");
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [showAdd, setShowAdd] = useState(false);
@@ -122,6 +123,7 @@ export function DirectoryScreen() {
       setError(err instanceof Error ? err.message : "Failed to load directory");
     } finally {
       setRefreshing(false);
+      setLoading(false);
     }
   }, []);
 
@@ -137,6 +139,7 @@ export function DirectoryScreen() {
   }
 
   function switchTab(next: DirTab) {
+    void loadAll(false);
     setTab(next);
     setShowAdd(false);
     setError("");
@@ -356,7 +359,7 @@ export function DirectoryScreen() {
       : `${t("edit")} — ${t("supplierLabel")}`;
 
   return (
-    <ScreenContainer refreshing={refreshing} onRefresh={() => void loadAll(true)}>
+    <ScreenContainer loading={loading} refreshing={refreshing} onRefresh={() => void loadAll(true)}>
       <SegmentedTabs
         tabs={[
           { key: "labourers", label: t("tabDirLabour") },

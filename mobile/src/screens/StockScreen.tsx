@@ -32,6 +32,7 @@ export function StockScreen() {
   const [chainTypes, setChainTypes] = useState<ChainTypeItem[]>([]);
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [adjustments, setAdjustments] = useState<Adjustment[]>([]);
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
@@ -104,6 +105,7 @@ export function StockScreen() {
       setError(err instanceof Error ? err.message : "Failed to load stock");
     } finally {
       setRefreshing(false);
+      setLoading(false);
     }
   }, [adjItem]);
 
@@ -234,7 +236,7 @@ export function StockScreen() {
   const isKanniAdj = adjItem.startsWith("KANNI_");
 
   return (
-    <ScreenContainer refreshing={refreshing} onRefresh={() => void load(true)}>
+    <ScreenContainer loading={loading} refreshing={refreshing} onRefresh={() => void load(true)}>
       <SegmentedTabs
         tabs={[
           { key: "inventory", label: t("tabInventory") },
@@ -243,6 +245,7 @@ export function StockScreen() {
         ]}
         value={tab}
         onChange={(next) => {
+          void load(false);
           setTab(next);
           setError("");
         }}
