@@ -10,7 +10,6 @@ import { COLORS } from "../theme";
 import { ProfileResponse } from "../types";
 import {
   AppDialog,
-  ConfirmDialog,
   ErrorBanner,
   InputField,
   LanguageToggle,
@@ -18,6 +17,7 @@ import {
   ScreenContainer,
   SectionCard,
 } from "../components/ui";
+import { LoginSecurity } from "../components/LoginSecurity";
 
 export function ProfileScreen() {
   const { signOut, setBusinessName } = useAuth();
@@ -41,8 +41,6 @@ export function ProfileScreen() {
   const ownerRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const phoneRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const addressRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-
-  const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
 
   const syncFormFromProfile = useCallback((p: ProfileResponse | null) => {
     if (!p?.business) return;
@@ -243,13 +241,8 @@ export function ProfileScreen() {
         <LanguageToggle />
       </SectionCard>
 
-      {/* Sign Out */}
-      <PrimaryButton
-        title={t("signOutBtn")}
-        onPress={() => setShowSignOutConfirm(true)}
-        variant="danger"
-        icon="log-out-outline"
-      />
+      {/* Devices, login activity and log out */}
+      <LoginSecurity onSignOut={signOut} />
 
       {/* Branded Edit Business Dialog */}
       <AppDialog
@@ -367,19 +360,6 @@ export function ProfileScreen() {
           leftIcon="location-outline"
         />
       </AppDialog>
-
-      <ConfirmDialog
-        open={showSignOutConfirm}
-        onClose={() => setShowSignOutConfirm(false)}
-        onConfirm={() => {
-          setShowSignOutConfirm(false);
-          void signOut();
-        }}
-        title={t("signOutBtn")}
-        message={t("signOutConfirmMsg")}
-        confirmLabel={t("signOutBtn")}
-        confirmVariant="danger"
-      />
     </ScreenContainer>
   );
 }

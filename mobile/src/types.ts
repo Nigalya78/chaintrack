@@ -234,3 +234,8 @@ export type MonthlyReport = {
   totalExpenses: number;
   monthlyBreakdown: MonthlyReportRow[];
 };
+
+export type SessionsResponse = {
+  devices: { id: string; device: string; lastSeenAt: string; current: boolean }[];
+  activity: { id: string; device: string; success: boolean; createdAt: string }[];
+};

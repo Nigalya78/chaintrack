@@ -6,11 +6,11 @@ import { Card } from "@/components/ui/Card"
 import { Button } from "@/components/ui/Button"
 import { Dialog } from "@/components/ui/Dialog"
 import { Input } from "@/components/ui/Input"
+import { LoginSecurity } from "@/components/LoginSecurity"
 import { useWebLanguage, WebLanguageToggle } from "@/lib/i18n"
 import {
   AlertCircle,
   ArrowRight,
-  LogOut,
   Mail,
   MapPin,
   Pencil,
@@ -61,7 +61,6 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState("")
-  const [showSignOutConfirm, setShowSignOutConfirm] = useState(false)
   const [ef, setEf] = useState({
     name: "",
     ownerName: "",
@@ -262,17 +261,8 @@ export default function ProfilePage() {
         <WebLanguageToggle />
       </Card>
 
-      {/* Sign Out */}
-      <div>
-        <Button
-          variant="danger"
-          className="w-full"
-          onClick={() => setShowSignOutConfirm(true)}
-        >
-          <LogOut className="h-4 w-4" />
-          {t("signOut")}
-        </Button>
-      </div>
+      {/* Devices, login activity and log out */}
+      <LoginSecurity onSignOut={handleSignOut} />
 
       {/* Branded Edit Business Dialog */}
       <Dialog
@@ -385,25 +375,6 @@ export default function ProfilePage() {
             </Button>
           </div>
         </form>
-      </Dialog>
-
-      {/* Branded Sign Out Confirmation Dialog */}
-      <Dialog
-        open={showSignOutConfirm}
-        onClose={() => setShowSignOutConfirm(false)}
-        title={t("signOut")}
-      >
-        <p className="text-sm text-[hsl(var(--foreground-muted))] mb-4">
-          {t("signOutConfirmMsg")}
-        </p>
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" size="sm" onClick={() => setShowSignOutConfirm(false)}>
-            {t("cancel")}
-          </Button>
-          <Button variant="danger" size="sm" onClick={() => void handleSignOut()}>
-            {t("signOut")}
-          </Button>
-        </div>
       </Dialog>
     </div>
   )

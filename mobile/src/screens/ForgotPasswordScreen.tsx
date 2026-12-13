@@ -37,6 +37,7 @@ export function ForgotPasswordScreen({ navigation }: Props) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [keepOtherDevices, setKeepOtherDevices] = useState(true);
 
   const newPassRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const confirmRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -55,6 +56,7 @@ export function ForgotPasswordScreen({ navigation }: Props) {
         email: email.trim().toLowerCase(),
         phone,
         newPassword,
+        keepOtherDevices,
       });
       setSuccess(true);
     } catch (err) {
@@ -149,6 +151,15 @@ export function ForgotPasswordScreen({ navigation }: Props) {
                 onSubmitEditing={() => void handleReset()}
                 required
               />
+              <TouchableOpacity
+                onPress={() => setKeepOtherDevices((v) => !v)}
+                style={styles.checkRow}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: keepOtherDevices }}
+              >
+                <Ionicons name={keepOtherDevices ? "checkbox" : "square-outline"} size={22} color={COLORS.navy} />
+                <Text style={styles.checkText}>{t("keepSignedInLabel")}</Text>
+              </TouchableOpacity>
               <PrimaryButton title={t("updatePasswordBtn")} onPress={() => void handleReset()} loading={loading} />
             </>
           )}
@@ -202,6 +213,17 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "800",
     color: COLORS.navy,
+  },
+  checkRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 12,
+  },
+  checkText: {
+    flex: 1,
+    fontSize: 14,
+    color: COLORS.text,
   },
   footerRow: {
     flexDirection: "row",

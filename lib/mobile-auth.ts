@@ -1,5 +1,6 @@
 import crypto from "crypto"
 import { auth } from "./auth"
+import { isSessionActive } from "./security"
 
 const TOKEN_TTL_SECONDS = 365 * 24 * 60 * 60 // 1 year
 
@@ -24,13 +25,14 @@ function base64UrlDecode(input: string): string {
   return Buffer.from(padded, "base64").toString("utf8")
 }
 
-export function signMobileToken(payload: { userId: string; email: string }): string {
+export function signMobileToken(payload: { userId: string; email: string; sessionId: string }): string {
   const header = base64UrlEncode(JSON.stringify({ alg: "HS256", typ: "JWT" }))
   const now = Math.floor(Date.now() / 1000)
   const body = base64UrlEncode(
     JSON.stringify({
       sub: payload.userId,
       email: payload.email,
+      sid: payload.sessionId,
       iat: now,
       exp: now + TOKEN_TTL_SECONDS,
     })
@@ -42,7 +44,7 @@ export function signMobileToken(payload: { userId: string; email: string }): str
   return `${header}.${body}.${base64UrlEncode(signature)}`
 }
 
-export function verifyMobileToken(token: string): { userId: string; email: string } | null {
+export function verifyMobileToken(token: string): { userId: string; email: string; sessionId: string } | null {
   try {
     const parts = token.split(".")
     if (parts.length !== 3) return null
@@ -60,28 +62,37 @@ export function verifyMobileToken(token: string): { userId: string; email: strin
     const decoded = JSON.parse(base64UrlDecode(body)) as {
       sub?: string
       email?: string
+      sid?: string
       exp?: number
     }
-    if (!decoded.sub || !decoded.exp || decoded.exp < Math.floor(Date.now() / 1000)) {
+    if (!decoded.sub || !decoded.sid || !decoded.exp || decoded.exp < Math.floor(Date.now() / 1000)) {
       return null
     }
 
-    return { userId: decoded.sub, email: decoded.email || "" }
+    return { userId: decoded.sub, email: decoded.email || "", sessionId: decoded.sid }
   } catch {
     return null
   }
 }
 
-export async function getAuthUserId(request?: Request): Promise<string | null> {
+// Who is calling, and from which device session. Null when signed out or logged out remotely.
+export async function getAuthSession(request?: Request): Promise<{ userId: string; sessionId: string } | null> {
   if (request) {
     const authHeader = request.headers.get("authorization") || request.headers.get("Authorization")
     if (authHeader?.startsWith("Bearer ")) {
-      const token = authHeader.slice(7).trim()
-      const verified = verifyMobileToken(token)
-      if (verified?.userId) return verified.userId
+      const verified = verifyMobileToken(authHeader.slice(7).trim())
+      if (verified && (await isSessionActive(verified.sessionId, verified.userId))) {
+        return { userId: verified.userId, sessionId: verified.sessionId }
+      }
     }
   }
 
+  // The website's cookie is checked against its session inside auth()
   const session = await auth()
-  return session?.user?.id ?? null
+  const user = session?.user
+  return user?.id && user.sessionId ? { userId: user.id, sessionId: user.sessionId } : null
+}
+
+export async function getAuthUserId(request?: Request): Promise<string | null> {
+  return (await getAuthSession(request))?.userId ?? null
 }

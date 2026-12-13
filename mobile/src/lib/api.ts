@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
+import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import type {
   Adjustment,
@@ -22,6 +23,7 @@ import type {
   Expense,
   PersonTotals,
   MonthlyReport,
+  SessionsResponse,
 } from "../types";
 
 const TOKEN_KEY = "chaintrack_auth_token";
@@ -46,6 +48,13 @@ function detectDefaultApiUrl(): string {
   }
 
   return "http://localhost:3000";
+}
+
+// Shown under "Signed-in devices". Headers must be plain ASCII.
+function deviceName(): string {
+  const info = Platform.constants as { Brand?: string; Model?: string };
+  const phone = [info.Brand, info.Model].filter(Boolean).join(" ") || Platform.OS;
+  return `ForgeOS app on ${phone}`.replace(/[^\x20-\x7E]/g, "");
 }
 
 let cachedBaseUrl: string | null = null;
@@ -102,6 +111,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
+    "X-Device": deviceName(),
     ...(options?.headers as Record<string, string> | undefined),
   };
   if (token) {
@@ -164,7 +174,13 @@ export const mobileApi = {
     password: string;
     confirmPassword: string;
   }) => request<AuthResponse>("/api/mobile/register", { method: "POST", body: JSON.stringify(body) }),
-  forgotPassword: (body: { email: string; phone: string; newPassword: string }) =>
+  // Takes the token explicitly because it is already removed from the phone by now
+  logout: (token: string) =>
+    request("/api/mobile/logout", { method: "POST", headers: { Authorization: `Bearer ${token}` } }),
+  getSessions: () => request<SessionsResponse>("/api/sessions"),
+  logoutDevice: (id: string) => request(`/api/sessions/${id}`, { method: "DELETE" }),
+  logoutAll: () => request("/api/sessions", { method: "DELETE" }),
+  forgotPassword: (body: { email: string; phone: string; newPassword: string; keepOtherDevices: boolean }) =>
     request<{ success: boolean }>("/api/forgot-password", { method: "POST", body: JSON.stringify(body) }),
 
   completeSetup: (body: Record<string, unknown>) =>

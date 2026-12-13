@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs"
 import { prisma } from "@/lib/prisma"
 import { registerSchema } from "@/lib/validations"
 import { signMobileToken } from "@/lib/mobile-auth"
+import { startSession } from "@/lib/security"
 import { DEFAULT_CHAIN_TYPES } from "@/lib/chain-types"
 
 export async function POST(request: Request) {
@@ -53,7 +54,8 @@ export async function POST(request: Request) {
       include: { business: true },
     })
 
-    const token = signMobileToken({ userId: user.id, email: user.email })
+    const sessionId = await startSession(user.id, request)
+    const token = signMobileToken({ userId: user.id, email: user.email, sessionId })
 
     return NextResponse.json({
       token,

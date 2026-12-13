@@ -47,7 +47,7 @@ export default function LoginPage() {
         redirect: false,
       })
       if (result?.error || !result?.ok) {
-        setGlobalError(t("invalidCreds"))
+        setGlobalError(t(result?.code === "locked" ? "tooManyTries" : "invalidCreds"))
         setIsLoading(false)
         return
       }

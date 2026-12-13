@@ -21,7 +21,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [needsSetup, setNeedsSetup] = useState(false);
 
   const signOut = useCallback(async () => {
+    const old = await getStoredToken();
     await setStoredToken(null);
+    // Not awaited: signing out must work offline too
+    if (old) void mobileApi.logout(old).catch(() => undefined);
     setToken(null);
     setBusinessName("ForgeOS");
     setNeedsSetup(false);

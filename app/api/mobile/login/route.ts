@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs"
 import { prisma } from "@/lib/prisma"
 import { loginSchema } from "@/lib/validations"
 import { signMobileToken } from "@/lib/mobile-auth"
+import { clearAttempts, LOCKED_MESSAGE, noteFailure, recordFailedLogin, startSession, takeAttempt } from "@/lib/security"
 
 export async function POST(request: Request) {
   try {
@@ -19,21 +20,27 @@ export async function POST(request: Request) {
     }
 
     const email = parsed.data.email.trim().toLowerCase()
+    if (!(await takeAttempt("login", email))) {
+      return NextResponse.json({ error: LOCKED_MESSAGE }, { status: 429 })
+    }
+
     const user = await prisma.user.findUnique({
       where: { email },
       include: { business: true },
     })
 
-    if (!user || !user.password) {
+    const valid = !!user?.password && (await bcrypt.compare(parsed.data.password, user.password))
+    if (!user || !valid) {
+      if (user) await recordFailedLogin(user.id, request)
+      if (await noteFailure("login", email)) {
+        return NextResponse.json({ error: LOCKED_MESSAGE }, { status: 429 })
+      }
       return NextResponse.json({ error: "Invalid email or password" }, { status: 401 })
     }
 
-    const valid = await bcrypt.compare(parsed.data.password, user.password)
-    if (!valid) {
-      return NextResponse.json({ error: "Invalid email or password" }, { status: 401 })
-    }
-
-    const token = signMobileToken({ userId: user.id, email: user.email })
+    await clearAttempts("login", email)
+    const sessionId = await startSession(user.id, request)
+    const token = signMobileToken({ userId: user.id, email: user.email, sessionId })
 
     return NextResponse.json({
       token,

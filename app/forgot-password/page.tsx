@@ -13,6 +13,7 @@ export default function ForgotPasswordPage() {
   const [isLoading, setIsLoading] = useState(false)
   const [success, setSuccess] = useState(false)
   const [error, setError] = useState("")
+  const [keepOtherDevices, setKeepOtherDevices] = useState(true)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -23,7 +24,7 @@ export default function ForgotPasswordPage() {
     try {
       const res = await fetch("/api/forgot-password", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: formData.email, phone: formData.phone, newPassword: formData.newPassword }),
+        body: JSON.stringify({ email: formData.email, phone: formData.phone, newPassword: formData.newPassword, keepOtherDevices }),
       })
       const data = await res.json()
       if (!res.ok) setError(data.error || "Something went wrong.")
@@ -86,6 +87,10 @@ export default function ForgotPasswordPage() {
                   <label className="block text-sm font-medium">{t("confirmPasswordLabel")}</label>
                   <PasswordInput required value={formData.confirmPassword} onChange={e => setFormData(p => ({ ...p, confirmPassword: e.target.value }))} placeholder="••••••••" disabled={isLoading} />
                 </div>
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input type="checkbox" checked={keepOtherDevices} onChange={e => setKeepOtherDevices(e.target.checked)} disabled={isLoading} className="h-4 w-4 accent-[#C9922A]" />
+                  {t("keepSignedInLabel")}
+                </label>
                 <Button type="submit" variant="gold" className="w-full !mt-4" disabled={isLoading}>
                   {isLoading ? t("updating") : t("updatePasswordBtn")}
                 </Button>
