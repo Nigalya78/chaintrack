@@ -138,7 +138,11 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     await new Promise((resolve) => setTimeout(resolve, attempt * 1500));
   }
   if (!res) {
-    throw new Error(`Cannot reach server (${baseUrl}). Make sure backend is running or update Server URL.`);
+    throw new Error(
+      isRead || path.startsWith("/api/mobile/") || path === "/api/forgot-password"
+        ? "No connection. Check your internet and try again."
+        : "No connection. Check the list before saving again."
+    );
   }
 
   const text = await res.text();
